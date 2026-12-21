@@ -182,5 +182,33 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if owner();
     }
+    // تأكيد التواجد: السيرفر (Cloudflare) بيعمل السؤال والتنبيه، والموظف بيرد على سؤاله هو بس
+    match /hr_check/{id} {
+      allow read: if owner() || (vEmail() && resource.data.email == myEmail()) || (mgr() && resource.data.site == mySite());
+      allow update: if vEmail() && resource.data.email == myEmail() && resource.data.status == 'pending'
+        && !('ans' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ans','lat','lng','acc'])
+        && request.resource.data.ans is int
+        && request.resource.data.ans > request.time.toMillis() - 120000
+        && request.resource.data.ans < request.time.toMillis() + 120000
+        && request.time.toMillis() <= resource.data.due + 120000
+        && request.resource.data.lat is number && request.resource.data.lng is number
+        && request.resource.data.acc is number && request.resource.data.acc >= 0 && request.resource.data.acc <= 150;
+      allow delete: if owner();
+    }
+    match /hr_alerts/{id} {
+      allow read: if owner() || (mgr() && resource.data.site == mySite());
+      allow delete: if owner();
+    }
+    // اشتراك الإشعارات لكل حساب (الموبايل بتاعه)
+    match /hr_push/{email} {
+      allow read: if owner();
+      allow write: if vEmail() && myEmail() == email
+        && (owner() || mgr() || exists(/databases/$(db)/documents/hr_staff/$(myEmail())))
+        && request.resource.data.keys().hasOnly(['endpoint','p256dh','auth','t'])
+        && request.resource.data.endpoint is string && request.resource.data.endpoint.matches('https://.*');
+      allow delete: if owner() || (vEmail() && myEmail() == email);
+    }
+    match /hr_pub/{d} { allow read: if signed(); }
   }
 }

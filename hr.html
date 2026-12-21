@@ -231,6 +231,7 @@ tfoot td{font-weight:700;background:var(--steel)}
       </div>
       <div style="margin-top:12px"><label>أيام الراحة الأسبوعية</label><div class="chk" id="ef-off"></div></div>
       <div class="chk" style="margin-top:8px"><label><input type="checkbox" id="ef-active" checked> الموظف شغال حالياً</label></div>
+      <div class="chk" style="margin-top:4px"><label><input type="checkbox" id="ef-notrack"> ميتسألش عن التواجد كل ساعة (زي المندوبين اللي شغلهم برّه)</label></div>
       <div class="tools" style="margin-top:14px"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="empCancel">إلغاء</button><button class="btn red" type="button" id="empDel" hidden>حذف نهائي</button></div>
     </form>
   </div>
@@ -352,6 +353,12 @@ tfoot td{font-weight:700;background:var(--steel)}
     <div class="tools"><input type="file" id="punchFile" accept=".dat,.txt,.csv,.xls,.xlsx" style="max-width:360px"><button class="btn" id="punchGo">قراءة وإضافة</button></div>
     <p class="help">ينفع ملف <b>attlog.dat</b> اللي بتنزّله من الجهاز على فلاشة (USB ← Download ← Attendance)، أو ملف Excel/CSV لتقرير الحركات من برنامج ZKTeco على الكمبيوتر. البرنامج بيعتبر أول بصمة في اليوم هي الحضور وآخر بصمة هي الانصراف، والتواريخ المكتوبة يوم/شهر/سنة.</p>
     <div id="importResult"></div>
+  </div>
+  <div class="panel" id="presPanel">
+    <h3>تأكيد التواجد (كل ساعة)</h3>
+    <p style="margin:0 0 8px">الموظف اللي بصم حضور بيجيله إشعار في وقت عشوائي كل ساعة «أكّد إنك في الفرع»، وعنده 10 دقايق. لو مردّش أو كان برّه، بيوصلك تنبيه إنت ومدير فرعه. لازم كل موظف يفعّل الإشعارات من أبلكيشن البصمة.</p>
+    <div class="tw"><table class="stack"><thead><tr><th>الموظف</th><th>الوقت</th><th>النتيجة</th></tr></thead><tbody id="presRows"></tbody></table></div>
+    <p class="help" id="presPush"></p>
   </div>
   <div class="panel" id="mailPanel">
     <h3>ربط إيميلات الموظفين مرة واحدة</h3>
@@ -537,7 +544,12 @@ async function syncStaff(e,oldMail){try{
   const keep=(S.staff[e.email]||{});
   if(e.email&&e.active!==false)await db.doc('hr_staff/'+e.email).set({emp:e.id,code:e.code||'',name:e.name,job:e.job||'',...(keep.site?{site:keep.site}:{}),...(keep.by?{by:keep.by}:{})});
   else if(e.email)await db.doc('hr_staff/'+e.email).delete()}catch(err){toast('ربط حساب الموبايل فشل: '+err.message,true)}}
-S.sites={};S.mp={};S.staff={};S.mgrs={};S.roster=null;
+S.sites={};S.mp={};S.staff={};S.mgrs={};S.roster=null;S.chk={};S.push={};
+function rPres(){const b=$('#presRows');if(!b)return;const L=Object.values(S.chk).sort((a,b)=>b.sent-a.sent).slice(0,60);
+  const lbl=c=>c.status==='in'?'<span class="t-ok">✓ في الفرع</span>':c.status==='out'?`<span class="t-red">✗ برّه — ${num(c.dist)} م</span>`:c.status==='none'?'<span class="t-red">— مردّش</span>':'⏳ مستني';
+  b.innerHTML=L.length?L.map(c=>`<tr><td>${esc(S.emps[c.emp]?.name||c.name)}</td><td class="n">${new Date(c.sent).toLocaleString('ar-EG',{weekday:'short',hour:'numeric',minute:'2-digit'})}</td><td>${lbl(c)}</td></tr>`).join(''):'<tr><td colspan="3" class="mut">لسه مفيش تأكيدات آخر 3 أيام.</td></tr>';
+  const linked=Object.entries(S.staff).filter(([m,x])=>S.emps[x.emp]&&S.emps[x.emp].active!==false&&!S.emps[x.emp].notrack),no=linked.filter(([m])=>!S.push[m]).map(([,x])=>S.emps[x.emp].name);
+  $('#presPush').textContent=linked.length?(no.length?`لسه مفعّلوش الإشعارات (مش هيتسألوا): ${no.join('، ')}`:'كل الموظفين المربوطين فعّلوا الإشعارات ✓'):''}
 /* roster = names/codes only (no salaries) so branch managers can pick their people */
 let rosterT=0;function syncRoster(){if(!S.ready||S.roster==null)return;clearTimeout(rosterT);rosterT=setTimeout(async()=>{try{
   for(const e of Object.values(S.emps)){const r={name:e.name||'',code:String(e.code||''),job:e.job||'',active:e.active!==false},o=S.roster[e.id];
@@ -683,7 +695,7 @@ function openEmp(e){V.editEmp=e?e.id:null;$('#empFormBox').hidden=false;$('#empF
   for(const k of['name','code','job','phone','email','hire','salary','allow','fixed','start','end'])$('#ef-'+k).value=f[k]??'';
   if(!f.email&&f.id){const m=Object.entries(S.staff).find(([,x])=>x.emp===f.id);if(m)$('#ef-email').value=m[0]}
   fillMgrSel($('#ef-mgr'),true);const mm=f.id&&Object.values(S.mgrs).find(x=>x.emp===f.id);$('#ef-mgr').value=mm?mm.site:'';
-  WD.forEach((_,i)=>$('#ef-off-'+i).checked=(f.off||[]).map(Number).includes(i));$('#ef-active').checked=f.active!==false;
+  WD.forEach((_,i)=>$('#ef-off-'+i).checked=(f.off||[]).map(Number).includes(i));$('#ef-active').checked=f.active!==false;$('#ef-notrack').checked=!!f.notrack;
   $('#empFormBox').scrollIntoView({behavior:'smooth',block:'start'});$('#ef-name').focus()}
 $('#empNew').onclick=()=>openEmp(null);
 $('#empCancel').onclick=()=>{$('#empFormBox').hidden=true;V.editEmp=null};
@@ -693,7 +705,7 @@ $('#empForm').onsubmit=async ev=>{ev.preventDefault();
   const code=$('#ef-code').value.trim();
   if(code&&Object.values(S.emps).some(x=>String(x.code)===code&&x.id!==V.editEmp)){toast('كود البصمة ده متسجل لموظف تاني',true);return}
   const id=V.editEmp||uid();
-  const e={...(S.emps[id]||{}),id,name:$('#ef-name').value.trim(),code,job:$('#ef-job').value.trim(),phone:$('#ef-phone').value.trim(),email:$('#ef-email').value.trim().toLowerCase(),hire:$('#ef-hire').value,salary:num($('#ef-salary').value),allow:num($('#ef-allow').value),fixed:num($('#ef-fixed').value),start:$('#ef-start').value||'09:00',end:$('#ef-end').value||'17:00',off:WD.map((_,i)=>i).filter(i=>$('#ef-off-'+i).checked),active:$('#ef-active').checked};
+  const e={...(S.emps[id]||{}),id,notrack:$('#ef-notrack').checked,name:$('#ef-name').value.trim(),code,job:$('#ef-job').value.trim(),phone:$('#ef-phone').value.trim(),email:$('#ef-email').value.trim().toLowerCase(),hire:$('#ef-hire').value,salary:num($('#ef-salary').value),allow:num($('#ef-allow').value),fixed:num($('#ef-fixed').value),start:$('#ef-start').value||'09:00',end:$('#ef-end').value||'17:00',off:WD.map((_,i)=>i).filter(i=>$('#ef-off-'+i).checked),active:$('#ef-active').checked};
   if(!e.name){toast('اكتب اسم الموظف',true);return}
   const oldMail=(S.emps[id]||{}).email||'';
   try{S.emps[id]=e;await put('employees/'+id,e);await syncStaff(e,oldMail);await syncMgr(e,$('#ef-mgr').value);toast('تم حفظ '+e.name);$('#empFormBox').hidden=true;V.editEmp=null;$('#empForm').reset();render()}catch(err){toast('الحفظ فشل: '+err.message,true)}};
@@ -777,7 +789,7 @@ $('#holForm').onsubmit=async ev=>{ev.preventDefault();let a=$('#hf-from').value,
 $('#holRows').onclick=async e=>{const b=e.target.closest('[data-hd]');if(!b)return;try{await del('holidays/'+b.dataset.hd);delete S.hol[b.dataset.hd];rHol()}catch(err){toast(err.message,true)}};
 
 /* ---------- device & import ---------- */
-function rDev(){const C=S.cfg;rBridge();rSites();rMp();rMgr();if(document.activeElement?.closest('#devForm')==null){$('#dv-ip').value=C.ip||'';$('#dv-port').value=C.port||'4370';$('#dv-key').value=C.key||'0'}
+function rDev(){const C=S.cfg;rBridge();rSites();rMp();rMgr();rPres();if(document.activeElement?.closest('#devForm')==null){$('#dv-ip').value=C.ip||'';$('#dv-port').value=C.port||'4370';$('#dv-key').value=C.key||'0'}
   const codes=new Set(Object.values(S.emps).flatMap(e=>[String(e.code||''),...(e.pins||[]).map(String)]));const un=(S.cfg.unknown||[]).filter(c=>!codes.has(String(c)));
   const dn=c=>(S.devUsers||{})[c]||((S.dev&&S.dev.users)||[]).find(u=>String(u.uid)===String(c))?.name||'';
   const opts='<option value="">اختار الموظف…</option>'+empList().map(e=>`<option value="${esc(e.id)}">${esc(e.name)}${e.code?' ('+esc(e.code)+')':''}</option>`).join('');
@@ -901,11 +913,14 @@ timer=setTimeout(()=>{if(!S.ready)setSync('err','مش قادر يوصل للبي
   if(!db){clearTimeout(timer);setSync('err','الحفظ مش متاح — ادخل بحساب جوجل');S.ready=true;render();return}
   const got=new Set(),need=5,mark=n=>{got.add(n);if(got.size>=need&&!S.ready){S.ready=true;clearTimeout(timer);setSync('live','متزامن — الكمبيوتر والموبايل على نفس البيانات')}render()};
   const fail=err=>setSync('err','مشكلة في الاتصال: '+(err?.message||err));
-  db.doc('hr_config/main').onSnapshot(s=>{S.cfg={...DEF,...(s.exists?s.data():{})};mark('cfg')},fail);
+  db.doc('hr_config/main').onSnapshot(s=>{S.cfg={...DEF,...(s.exists?s.data():{})};mark('cfg');
+    const ow=(window.fbAuth&&fbAuth.owners||[]).map(x=>x.toLowerCase());if(s.exists&&ow.length&&JSON.stringify(s.data().owners||[])!==JSON.stringify(ow))db.doc('hr_config/main').update({owners:ow}).catch(()=>{})},fail);
   const sub=(col,key,fn)=>db.collection('hr_'+col).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=fn?fn(d.id,d.data()):d.data());S[key]=o;mark(col)},fail);
   sub('employees','emps',(id,d)=>({...d,id}));db.collection('hr_employees').onSnapshot(()=>setTimeout(syncRoster,300),()=>{});sub('att','att');sub('adj','adj');sub('holidays','hol');sub('loans','loans');
   db.collection('hr_sites').onSnapshot(q=>{S.sites={};q.docs.forEach(d=>S.sites[d.id]=d.data());rSites();rMgr()},()=>{});
-  db.collection('hr_staff').onSnapshot(q=>{S.staff={};q.docs.forEach(d=>S.staff[d.id]=d.data());rMgr()},()=>{});
+  db.collection('hr_staff').onSnapshot(q=>{S.staff={};q.docs.forEach(d=>S.staff[d.id]=d.data());rMgr();rPres()},()=>{});
+  db.collection('hr_check',['sent','>',Date.now()-3*864e5]).onSnapshot(q=>{S.chk={};q.docs.forEach(d=>S.chk[d.id]=d.data());rPres()},()=>{});
+  db.collection('hr_push').onSnapshot(q=>{S.push={};q.docs.forEach(d=>S.push[d.id]=1);rPres()},()=>{});
   db.collection('hr_managers').onSnapshot(q=>{S.mgrs={};q.docs.forEach(d=>S.mgrs[d.id]=d.data());rMgr()},()=>{});
   db.collection('hr_roster').onSnapshot(q=>{S.roster={};q.docs.forEach(d=>S.roster[d.id]=d.data());syncRoster()},()=>{});
   db.collection('hr_mpunch',['t','>',Date.now()-400*864e5]).onSnapshot(q=>{S.mp={};q.docs.forEach(d=>S.mp[d.id]=d.data());rMp();autoApply()},()=>{});

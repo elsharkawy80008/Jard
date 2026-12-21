@@ -37,6 +37,12 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
 .loc{border-radius:12px;padding:10px 12px;margin:8px 0;font-weight:700}.loc.no{background:#F6E3E6;color:#6B1D2A}.loc.yes{background:#E3F1EA;color:#1D5A44}
 .ppl li{gap:8px}.ppl small{display:block;color:#4A5B5C;font-weight:400}.ppl button{border:0;background:none;color:#6B1D2A;font:700 22px Cairo;padding:0 6px}
 .btn.full{width:100%;margin-top:10px}
+main.chatting>:not(#tabs):not(#chat){display:none!important}
+#chk{background:var(--wine);color:#fff;border:0;text-align:center}#chk b{font-size:22px}#chk .cd{font:800 40px Montserrat;margin:4px 0}#chk .btn{background:var(--gold);border-color:var(--gold);color:var(--brand);width:100%;font-size:18px;padding:14px}
+#chk.done{background:#1D5A44}
+.btn[hidden]{display:none!important}
+#notif{border-color:var(--gold);background:#FFF8EC}#notif .btn{margin-top:8px}
+#alerts li{align-items:flex-start}#alerts small{display:block;color:#4A5B5C;font-weight:400}
 #tabs{display:flex;gap:6px;background:#fff;border:1px solid #E3DCC8;border-radius:14px;padding:5px}
 #tabs button{flex:1;border:0;background:none;border-radius:10px;padding:10px;font:800 16px Cairo;color:var(--brand);position:relative}
 #tabs button.on{background:var(--brand);color:var(--ivory)}
@@ -131,6 +137,8 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
   <div class="card" id="signin" hidden><p style="margin-top:0">ادخل بحساب جوجل بتاعك عشان تسجّل حضورك وانصرافك.</p><button class="btn gold" id="inBtn" type="button">ادخل بحساب جوجل</button></div>
   <div class="card" id="nolink" hidden><b>حسابك لسه مش مربوط بموظف.</b><p>ابعت الإيميل ده للمدير عشان يربطه بيك:</p><p dir="ltr" style="font-weight:700" id="myMail"></p><button class="btn" id="out1" type="button">دخول بحساب تاني</button></div>
   <nav id="tabs" hidden><button type="button" id="tP" class="on">⏱ البصمة</button><button type="button" id="tC">💬 الدردشة<span class="bdg" id="cBdg" hidden></span></button></nav>
+  <div class="card" id="chk" hidden><b>⏱ أكّد إنك في الفرع</b><div class="cd" id="chkT">10:00</div><button class="btn" type="button" id="chkGo">📍 أنا في الفرع — أكّد</button><div id="chkM" style="margin-top:8px"></div></div>
+  <div class="card" id="notif" hidden><b>🔔 فعّل الإشعارات</b><div class="mut" id="notifS">عشان يوصلك «تأكيد التواجد» والتنبيهات حتى والأبلكيشن مقفول.</div><button class="btn gold full" type="button" id="notifGo">تفعيل الإشعارات</button></div>
   <section id="chat" hidden aria-label="دردشة الشركة">
     <div id="cl" aria-live="polite"><div class="mut">بيحمّل…</div></div>
     <form id="cf" autocomplete="off"><label class="ib" aria-label="صورة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><input type="file" id="cFile" accept="image/*" hidden></label><textarea id="cTx" rows="1" maxlength="1000" placeholder="اكتب رسالة…" aria-label="الرسالة"></textarea><button class="ib go" type="submit" aria-label="إرسال"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button></form>
@@ -153,6 +161,7 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
     <h3>🕘 بصمات الفرع النهارده</h3>
     <ul id="mgToday"><li class="mut">لسه مفيش.</li></ul>
   </div>
+  <div class="card" id="alerts" hidden><b>🔔 تنبيهات التواجد</b><ul id="alL"><li class="mut">مفيش تنبيهات.</li></ul></div>
   <div id="app" hidden>
     <div class="card who"><div><b id="eName"></b><br><small id="eInfo"></small></div><button class="btn" id="out2" type="button" style="font-size:13px;padding:6px 10px">خروج</button></div>
     <div class="card clock"><div class="t" id="clk">--:--</div><div class="d" id="dte"></div></div>
@@ -215,8 +224,7 @@ $('go').onclick=async()=>{if(busy)return;const last=mine.reduce((m,p)=>Math.max(
 /* ---------- company chat (shared with the inventory app) ---------- */
 let CH=[],uidMe='',myName='',cSeen=+localStorage.cSeen||0,inChat=false,shown='';
 const cEsc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function tab(c){inChat=c;$('tP').classList.toggle('on',!c);$('tC').classList.toggle('on',c);$('chat').hidden=!c;
-  for(const id of shown.split(' '))if($(id))$(id).hidden=c;const bb=$('bossBar');if(bb)bb.hidden=c;if(c)rChat(true)}
+function tab(c){inChat=c;$('tP').classList.toggle('on',!c);$('tC').classList.toggle('on',c);$('chat').hidden=!c;document.querySelector('main').classList.toggle('chatting',c);if(c)rChat(true)}
 function rChat(scroll){const L=$('cl');if(inChat&&CH.length&&document.visibilityState==='visible'){cSeen=Math.max(cSeen,CH[CH.length-1].t||0);localStorage.cSeen=cSeen}
   const un=CH.filter(m=>(m.t||0)>cSeen&&m.uid!==uidMe).length;$('cBdg').hidden=!un;$('cBdg').textContent=un>99?'99+':un;if(!inChat)return;
   const near=L.scrollHeight-L.scrollTop-L.clientHeight<80;let day='';
@@ -229,7 +237,7 @@ async function shrink(f){const src=URL.createObjectURL(f);try{const im=await new
   for(const[side,q]of[[1280,.72],[1100,.62],[900,.55],[720,.5]]){const k=Math.min(1,side/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k);
     const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);const u=c.toDataURL('image/jpeg',q);if(u.length<450000)return{u,w,h}}throw new Error('big')}finally{URL.revokeObjectURL(src)}}
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-function startChat(u,name){uidMe=u.uid;myName=name||u.displayName||'';shown=['app','mgr'].filter(x=>!$(x).hidden).join(' ');$('tabs').hidden=false;
+function startChat(u,name){uidMe=u.uid;myName=name||u.displayName||'';$('tabs').hidden=false;
   $('tP').onclick=()=>tab(false);$('tC').onclick=()=>tab(true);
   db.collection('chat',['t','>',Date.now()-30*864e5]).onSnapshot(q=>{CH=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.t||0)-(b.t||0));rChat(false)},()=>{$('cl').innerHTML='<div class="mut" style="margin:auto">الدردشة مش متاحة دلوقتي.</div>'});
   $('cf').onsubmit=e=>{e.preventDefault();const t=$('cTx').value.trim();if(!t)return;const id=nid();
@@ -242,6 +250,53 @@ function startChat(u,name){uidMe=u.uid;myName=name||u.displayName||'';shown=['ap
     const b=e.target.closest('[data-del]');if(!b||!confirm('تمسح الرسالة دي؟'))return;const m=CH.find(x=>x.id===b.dataset.del);
     db.batch(m&&m.img?[{path:'chat/'+m.id,del:true},{path:'chatimg/'+m.img,del:true}]:[{path:'chat/'+b.dataset.del,del:true}]).catch(()=>alert('مقدرتش أمسحها'))};
   $('pvX').onclick=()=>{$('pv').hidden=true;$('pvI').src=''};document.addEventListener('visibilitychange',()=>rChat(false))}
+
+/* ---------- push notifications ---------- */
+const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/=+$/,'').replace(/\+/g,'-').replace(/\//g,'_');
+async function enablePush(ask){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return /iphone|ipad/i.test(navigator.userAgent)&&!navigator.standalone?'ios':'nosupport';
+  const kd=await db.doc('hr_pub/push').get().catch(()=>null),key=kd&&kd.exists?kd.data().key:'';if(!key)return 'nokey';
+  if(Notification.permission==='denied')return 'denied';
+  if(Notification.permission!=='granted'){if(!ask)return 'ask';const p=await Notification.requestPermission();if(p!=='granted')return p==='denied'?'denied':'ask'}
+  const reg=await navigator.serviceWorker.register('me-sw.js',{scope:'./me.html'});await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(sub&&sub.options&&sub.options.applicationServerKey&&b64u(sub.options.applicationServerKey)!==key){await sub.unsubscribe();sub=null}
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(key)});
+  const j=sub.toJSON(),sig=j.endpoint+'|'+me;
+  if(localStorage.pushSig!==sig||Date.now()-(+localStorage.pushT||0)>7*864e5){await db.doc('hr_push/'+me).save({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,t:Date.now()});localStorage.pushSig=sig;localStorage.pushT=Date.now()}
+  return 'ok'}
+async function rNotif(ask){const n=$('notif');let r;try{r=await enablePush(ask)}catch(e){r='err'}
+  n.hidden=r==='ok'||r==='nokey'||r==='nosupport';$('notifGo').hidden=r!=='ask'&&r!=='err';
+  $('notifS').innerHTML=r==='denied'?'الإشعارات مقفولة للأبلكيشن ده. افتح إعدادات الموبايل ← التطبيقات ← كروم (أو بصمة الشرقاوي) ← الإشعارات ← سماح، وارجع افتح الأبلكيشن.'
+    :r==='ios'?'على الآيفون لازم الأول تثبّت الأبلكيشن على الشاشة الرئيسية (مشاركة ← إضافة إلى الشاشة الرئيسية) وتفتحه من الأيقونة.'
+    :r==='err'?'التفعيل مكملش. اتأكد من النت ودوس تاني.':'عشان يوصلك «تأكيد التواجد» والتنبيهات حتى والأبلكيشن مقفول.';
+  if(r==='ok'&&ask)say('✓ الإشعارات اتفعّلت','ok')}
+$('notifGo').onclick=()=>rNotif(true);
+
+/* ---------- presence check (تأكيد التواجد) ---------- */
+let myChecks={},chkBusy=false,autoChk=/[?&]chk=1/.test(location.search);
+const pendingChk=()=>Object.entries(myChecks).filter(([,c])=>c.status==='pending'&&!c.ans&&c.due>Date.now()).sort((a,b)=>b[1].sent-a[1].sent)[0];
+function rChk(){const p=pendingChk(),box=$('chk');if(!p){if(!box.classList.contains('done'))box.hidden=true;return}
+  box.hidden=false;box.classList.remove('done');$('chkGo').hidden=false;const left=Math.max(0,p[1].due-Date.now());$('chkT').textContent=`${Math.floor(left/60000)}:${String(Math.floor(left/1000)%60).padStart(2,'0')}`;
+  if(autoChk){autoChk=false;doChk()}}
+setInterval(rChk,1000);
+async function doChk(){const p=pendingChk();if(!p||chkBusy)return;chkBusy=true;$('chkGo').disabled=true;$('chkM').textContent='بيحدد مكانك…';
+  try{const g=await pos();const {latitude:lat,longitude:lng,accuracy}=g.coords;const acc=Math.min(150,Math.round(accuracy));
+    await db.doc('hr_check/'+p[0]).update({ans:Date.now(),lat:+lat.toFixed(6),lng:+lng.toFixed(6),acc});
+    const near=sites.map(s=>({s,d:dist(lat,lng,s.lat,s.lng)})).sort((a,b)=>a.d-b.d)[0];
+    $('chk').classList.add('done');$('chkGo').hidden=true;$('chkT').textContent='✓';
+    $('chkM').textContent=near&&near.d>near.s.r+acc?`اتسجل، بس إنت بعيد ${Math.round(near.d)} متر عن ${near.s.name}.`:'تمام — اتأكد إنك في الفرع. شكرًا 👍';
+    p[1].ans=Date.now();setTimeout(()=>{$('chk').hidden=true;$('chk').classList.remove('done')},8000)}
+  catch(e){$('chkM').textContent=e&&e.code===1?'لازم تسمح بالموقع عشان تأكّد.':e&&e.code?'مش قادر يحدد مكانك — شغّل الـ GPS ودوس تاني.':'ماتسجلش (ممكن الوقت خلص). اتأكد من النت.'}
+  finally{chkBusy=false;$('chkGo').disabled=false}}
+$('chkGo').onclick=doChk;
+
+/* ---------- alerts for the general manager / branch manager ---------- */
+function startAlerts(src){$('alerts').hidden=false;
+  src.onSnapshot(q=>{const td=ymd(new Date()),L=q.docs.map(d=>d.data()).filter(a=>Date.now()-a.t<3*864e5).sort((a,b)=>b.t-a.t).slice(0,40);
+    $('alL').innerHTML=L.length?L.map(a=>`<li><span><b>${cEsc(a.name)}</b><small>${a.kind==='none'?'مردّش على تأكيد التواجد':'برّه الفرع — '+a.dist+' متر'}</small></span><b>${ymd(new Date(a.at||a.t))===td?'':new Date(a.at||a.t).toLocaleDateString('ar-EG',{weekday:'short'})+' '}${hm(a.at||a.t)}</b></li>`).join(''):'<li class="mut">مفيش تنبيهات آخر 3 أيام 👍</li>';
+    if(location.hash==='#alerts')$('alerts').scrollIntoView()},()=>{$('alerts').hidden=true})}
 
 /* ---------- branch manager ---------- */
 let M=null,site={},roster={},ppl=[];
@@ -283,9 +338,12 @@ function startMgr(m){M=m;
     if(boss&&!$('bossBar')){const d=document.createElement('div');d.id='bossBar';d.className='card';d.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between';
       d.innerHTML='<b>المدير العام</b><span style="display:flex;gap:8px"><a class="btn" href="hr.html#device">شؤون العاملين</a><a class="btn" href="index.html">الجرد</a></span>';document.querySelector('main').prepend(d)}
     let s,m;try{[s,m]=await Promise.all([db.doc('hr_staff/'+me).get().catch(()=>({exists:false})),db.doc('hr_managers/'+me).get().catch(()=>({exists:false}))])}catch(e){s=m={exists:false}}
-    if(!s.exists&&!m.exists){show('nolink');return}
-    show([s.exists&&'app',m.exists&&'mgr'].filter(Boolean).join(' '));
+    if(!s.exists&&!m.exists&&!boss){show('nolink');return}
+    show([s.exists&&'app',m.exists&&'mgr'].filter(Boolean).join(' ')||'none');
     if(m.exists)startMgr(m.data());
+    rNotif(false);
+    if(boss)startAlerts(db.collection('hr_alerts',['t','>',Date.now()-3*864e5]));else if(m.exists)startAlerts(db.collection('hr_alerts',['site','==',m.data().site]));
+    if(s.exists)db.collection('hr_check',['email','==',me]).onSnapshot(q=>{myChecks={};q.docs.forEach(d=>myChecks[d.id]=d.data());rChk()},()=>{});
     startChat(u,(s.exists&&s.data().name)||(m.exists&&m.data().name)||u.displayName);
     if(!s.exists)return;
     staff=s.data();$('eName').textContent=staff.name||u.displayName||me;$('eInfo').textContent=[staff.code&&'كود '+staff.code,staff.job].filter(Boolean).join(' · ');

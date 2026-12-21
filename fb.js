@@ -2,7 +2,7 @@
 // (db, user, dictation, downloads) on top of Firebase Auth + Firestore + the browser.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, setDoc, deleteDoc, onSnapshot, writeBatch, query, where } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, query, where } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { firebaseConfig, OWNER_EMAILS } from "./config.js";
 
 const app = initializeApp(firebaseConfig);
@@ -26,6 +26,7 @@ const db = {
       set: data => quick(setDoc(r, JSON.parse(JSON.stringify(data)))),
       /* waits for the server to accept (or refuse) the save */
       save: data => setDoc(r, JSON.parse(JSON.stringify(data))),
+      update: data => updateDoc(r, JSON.parse(JSON.stringify(data))),
       delete: () => quick(deleteDoc(r)),
       onSnapshot: (cb, err) => onSnapshot(r, { includeMetadataChanges: true }, s => cb(wrapDoc(s)), e => err && err(e)),
     };

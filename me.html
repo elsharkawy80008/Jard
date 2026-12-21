@@ -224,6 +224,9 @@ function startMgr(m){M=m;
   $('out1').onclick=$('out2').onclick=()=>fbAuth.signOut().then(()=>location.reload());
   fbAuth.onUser(async u=>{if(!u){show('signin');return}
     me=(u.email||'').toLowerCase();$('myMail').textContent=me;
+    const boss=(fbAuth.owners||[]).map(x=>x.toLowerCase()).includes(me);
+    if(boss&&!$('bossBar')){const d=document.createElement('div');d.id='bossBar';d.className='card';d.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between';
+      d.innerHTML='<b>المدير العام</b><span style="display:flex;gap:8px"><a class="btn" href="hr.html#device">شؤون العاملين</a><a class="btn" href="index.html">الجرد</a></span>';document.querySelector('main').prepend(d)}
     let s,m;try{[s,m]=await Promise.all([db.doc('hr_staff/'+me).get().catch(()=>({exists:false})),db.doc('hr_managers/'+me).get().catch(()=>({exists:false}))])}catch(e){s=m={exists:false}}
     if(!s.exists&&!m.exists){show('nolink');return}
     show([s.exists&&'app',m.exists&&'mgr'].filter(Boolean).join(' '));

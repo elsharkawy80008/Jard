@@ -119,7 +119,9 @@ label{display:block;font-size:13.5px;color:var(--mut);font-weight:600}
 <div class="card" id="impCard" style="display:none">
 <h2>نقل البيانات</h2>
 <p class="mutd">لسه مفيش محافظ هنا. اختار ملف <b>فودافون-كاش-بيانات.json</b> اللي بعتهولك، وكل المحافظ والعمليات هتتنقل.</p>
-<input type="file" id="impFile" accept=".json,application/json" class="f">
+<label for="impTxt">الصق البيانات هنا</label><textarea id="impTxt" class="f" style="min-height:90px;direction:ltr" placeholder="{&quot;wallets&quot;:…"></textarea>
+<button class="btn" id="impGo" type="button">انقل البيانات</button>
+<p class="mutd" style="margin-top:10px">أو اختار الملف:</p><input type="file" id="impFile" accept=".json,application/json" class="f">
 <p id="impMsg" class="mutd"></p>
 </div>
 <div class="card">
@@ -307,11 +309,13 @@ $('wSave').onclick=()=>{const lines=$('wEdit').value.split('\n').map(x=>digits(x
  for(const x of lines){const m=x.match(/^(01\d{9})\s*-\s*(.+)$/);if(!m){$('wMsg').textContent='السطر ده مش مظبوط: '+x;return}out.push(m[1]+' - '+m[2].trim())}
  if(!out.length){$('wMsg').textContent='لازم محفظة واحدة على الأقل.';return}
  queue(()=>saveSettings({wallets:out})).then(()=>$('wMsg').textContent='اتحفظ ✓ — العمليات القديمة بتتربط بالمحفظة بالرقم.',()=>$('wMsg').textContent='ما اتحفظش.')};
-$('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const M=$('impMsg');
- try{const d=JSON.parse(await f.text());if(!Array.isArray(d.wallets)||!d.days)throw 0;let n=0;
+async function importText(text){const M=$('impMsg');
+ try{const d=JSON.parse(String(text).trim().replace(/^```\w*\s*|```\s*$/g,''));if(!Array.isArray(d.wallets)||!d.days)throw 0;let n=0;
   for(const k in d.days){const items=d.days[k].items||[];n+=items.length;await db.doc('vc_days/'+k).set({date:k,items})}
-  await saveSettings({wallets:d.wallets,opening:d.opening||{}});M.textContent=`اتنقل ${d.wallets.length} محفظة و ${n} عملية ✓`}
- catch(err){M.textContent='الملف ده مش مظبوط.'}};
+  await saveSettings({wallets:d.wallets,opening:d.opening||{}});M.textContent=`اتنقل ${d.wallets.length} محفظة و ${n} عملية ✓`;$('impTxt').value=''}
+ catch(err){M.textContent='البيانات دي مش مظبوطة. اتأكد إنك نسخت الكود كله من أوله لآخره.'}}
+$('impGo').onclick=()=>importText($('impTxt').value);
+$('impFile').onchange=async e=>{const f=e.target.files[0];if(f)importText(await f.text())};
 
 /* sign-in: only the app owner can open this page */
 let started=false;

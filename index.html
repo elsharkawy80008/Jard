@@ -426,7 +426,7 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
 <div class="toast" id="toast" hidden role="status"></div>
 <div id="scan" hidden role="dialog" aria-label="قراءة الباركود"><div class="sb"><div id="scanV"></div><p id="scanMsg">وجّه الكاميرا على الباركود</p>
 <div class="row"><input id="scanType" inputmode="numeric" autocomplete="off" placeholder="أو اكتب الكود"><button class="btn gold" id="scanOk" type="button">تمام</button></div>
-<button class="btn ghost" id="scanClose" type="button" style="width:100%;margin-top:8px">قفل</button></div></div>
+<div class="row" style="margin-top:8px"><button class="btn ghost" id="scanTorch" type="button" hidden aria-pressed="false">🔦 فلاش</button><button class="btn ghost" id="scanClose" type="button" style="flex:1">قفل</button></div></div></div>
 
 <script>
 {
@@ -1102,15 +1102,31 @@ function parseScan(t){t=digits(String(t||'')).trim();
   return{code:'',name:t}}
 function findByCode(code,list){if(!code)return null;return (list||items).find(i=>String(i.code||'')===code||String(i.bc||'')===code)||null}
 async function loadScanLib(){if(window.Html5Qrcode)return;
-  for(const u of ['https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js','https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js']){
+  for(const u of ['html5-qrcode.min.js','https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js','https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js']){
     try{await new Promise((r,j)=>{const s=document.createElement('script');s.src=u;s.onload=r;s.onerror=j;document.head.appendChild(s)});if(window.Html5Qrcode)return}catch(e){}}
   throw new Error('lib')}
 async function openScan(cb){scanCb=cb;$('scan').hidden=false;$('scanType').value='';$('scanMsg').textContent='بيفتح الكاميرا…';
-  try{await loadScanLib();scanner=new Html5Qrcode('scanV',{verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
-    await scanner.start({facingMode:'environment'},{fps:12,qrbox:(w,h)=>({width:Math.min(w-20,320),height:Math.min(h-20,170)})},txt=>{try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}doneScan(txt)},()=>{});
-    $('scanMsg').textContent='وجّه الكاميرا على الباركود'}
+  try{await loadScanLib();const F=window.Html5QrcodeSupportedFormats||{};
+    const fmts=['CODE_128','CODE_39','EAN_13','EAN_8','UPC_A','QR_CODE'].map(k=>F[k]).filter(x=>x!=null);
+    scanner=new Html5Qrcode('scanV',{verbose:false,formatsToSupport:fmts.length?fmts:undefined,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+    /* accept a code only after the camera reads the same digits several times in a row */
+    let last='',hits=0;
+    const onRead=raw=>{if(!scanCb)return;const t=String(raw||'').trim();if(!t)return;
+      if(t===last)hits++;else{last=t;hits=1}
+      const d=digits(t).replace(/\s/g,''),known=CAT.has(d)||!!barcodes[d]||!!findByCode(d)||!!catByScan(d)||/^\s*[\[{]/.test(t);
+      const need=known?2:3;
+      if(hits<need){$('scanMsg').textContent=`بيتأكد من القراءة… ${hits}/${need}`;return}
+      try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}doneScan(t)};
+    const qb=(w,h)=>({width:Math.max(200,Math.min(w-16,420)),height:Math.max(90,Math.min(h-16,150))});
+    try{await scanner.start({facingMode:'environment'},{fps:15,disableFlip:true,qrbox:qb,
+      videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]}},onRead,()=>{})}
+    catch(e1){await scanner.start({facingMode:'environment'},{fps:15,disableFlip:true,qrbox:qb},onRead,()=>{})}
+    try{const cap=scanner.getRunningTrackCapabilities&&scanner.getRunningTrackCapabilities();$('scanTorch').hidden=!(cap&&cap.torch)}catch(e){}
+    $('scanMsg').textContent='خلّي الباركود كله جوه المستطيل، وقرّب لحد ما الخطوط تبان واضحة'}
   catch(e){$('scanMsg').textContent='الكاميرا مش متاحة. اسمح للموقع يستخدم الكاميرا من إعدادات Chrome، أو اكتب الكود تحت.'}}
-async function closeScan(){$('scan').hidden=true;try{if(scanner){await scanner.stop();scanner.clear()}}catch(e){}scanner=null}
+let torchOn=false;
+$('scanTorch').onclick=async()=>{try{torchOn=!torchOn;await scanner.applyVideoConstraints({advanced:[{torch:torchOn}]});$('scanTorch').setAttribute('aria-pressed',torchOn)}catch(e){torchOn=false;toast('الفلاش مش متاح على الموبايل ده')}};
+async function closeScan(){$('scan').hidden=true;torchOn=false;$('scanTorch').hidden=true;try{if(scanner){await scanner.stop();scanner.clear()}}catch(e){}scanner=null}
 function doneScan(txt){const cb=scanCb;scanCb=null;closeScan();if(cb&&txt)cb(txt)}
 $('scanClose').onclick=()=>{scanCb=null;closeScan()};
 $('scanOk').onclick=()=>{const v=$('scanType').value.trim();if(v)doneScan(v)};

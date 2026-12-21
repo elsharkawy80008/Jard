@@ -20,6 +20,10 @@ service cloud.firestore {
       return owner() || (approved()
         && (!('stores' in myDoc()) || myDoc().stores.size() == 0 || st in myDoc().stores));
     }
+    // صلاحية الحذف: المدير، أو حد المدير اداله الصلاحية
+    function canDel() {
+      return owner() || (approved() && myDoc().get('perms', {}).get('del', false) == true);
+    }
     function countStore(cid) { return get(/databases/$(db)/documents/counts/$(cid)).data.store; }
     function codeOk(uid) {
       let c = request.resource.data.code;
@@ -56,7 +60,10 @@ service cloud.firestore {
       allow update: if canStore(resource.data.store) && canStore(request.resource.data.store);
       match /items/{iid} {
         allow read: if canStore(countStore(cid));
-        allow write: if canStore(getAfter(/databases/$(db)/documents/counts/$(cid)).data.store);
+        allow create, update: if canStore(getAfter(/databases/$(db)/documents/counts/$(cid)).data.store);
+        // الحذف: صاحب الصلاحية، أو اللي سجّل الصنف لسه من أقل من 10 دقايق (زرار التراجع)
+        allow delete: if canStore(countStore(cid)) && (canDel()
+          || (resource.data.by == request.auth.uid && request.time.toMillis() - resource.data.t < 600000));
       }
     }
     // أذون التحويل: اللي بيبعت لازم يكون له المخزن المحوّل منه، واللي بيستلم لازم يكون له المخزن المحوّل ليه
@@ -67,6 +74,7 @@ service cloud.firestore {
       allow update: if owner()
         || (resource.data.status == 'sent' && request.resource.data.status == 'received' && canStore(resource.data.to))
         || (resource.data.status == 'sent' && request.resource.data.status == 'cancelled' && canStore(resource.data.from));
+      allow delete: if canDel() && canStore(resource.data.from) && canStore(resource.data.to);
     }
     match /team/{uid} {
       allow read: if approved();

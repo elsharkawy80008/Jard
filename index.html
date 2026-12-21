@@ -465,7 +465,12 @@ let db=null,sample=null,dict=null,downloads=null;
 let meta={current:''},counts=[],items=[],unsubItems=null,ready=false;
 const STORES=['مخزن البدروم','مخزن المول','مخزن الهانجر','مخزن محل السوق','مخزن أمين فهمي'];
 const latestOf=st=>counts.filter(c=>(c.store||'')===st).sort((a,b)=>(b.created||0)-(a.created||0))[0];
-let myStores=null,isAdmin=false;   // null = every warehouse
+let transfers=[],trLines=[],trWatch=false;
+let myStores=null,isAdmin=false,myPerms={};   // null = every warehouse
+const canDel=()=>isAdmin||!!myPerms.del;
+/* an item that appears in any transfer voucher (from or to its warehouse) can't be deleted */
+function usedIn(it,st){return transfers.filter(t=>(t.from===st||t.to===st)&&(t.lines||[]).some(l=>norm(l.name)===norm(it.name)&&colorKey(l.color||'')===colorKey(it.color||'')))}
+const ownRecent=it=>it&&it.by&&it.by===me&&Date.now()-(+it.t||0)<9*60000;
 const canStore=st=>isAdmin||!myStores||!myStores.length||myStores.includes(st);
 const allStores=()=>[...STORES,...new Set(counts.map(c=>c.store).filter(x=>x&&!STORES.includes(x)))].filter(canStore);
 const gItems={},gSubs={};const gOpen=new Set();
@@ -518,7 +523,7 @@ function showCard(){
   $('heard').innerHTML=pending.heard?`اتسمع: <b>«${esc(pending.heard)}»</b>${pending.fixed?' · اتصحّح لاسم موجود':''}`:(pending.mode==='edit'?'تعديل صنف<span id="byWho"></span>':'');
   if(pending.mode==='edit'&&pending.by){const tm=team.find(t=>t.id===pending.by);const put=n=>{const e=$('byWho');if(e)e.textContent=' · سجّله: '+(n||'حد من الفريق')};
     if(tm&&tm.name)put(tm.name);else if(user)user.profiles([pending.by]).then(ps=>put((ps[pending.by]||{}).name)).catch(()=>put(''));else put('')}
-  $('cDel').hidden=pending.mode!=='edit';
+  $('cDel').hidden=!(pending.mode==='edit'&&(canDel()||ownRecent(pending)));
   $('cSave').textContent=pending.mode==='edit'?'حفظ التعديل':'حفظ (تمام)';
   updTotal();
   $('queue').textContent=queue.length?`وراه ${queue.length} صنف تاني مستني المراجعة.`:'';
@@ -644,6 +649,9 @@ function cancelPending(){pending=queue.shift()||null;showCard();toast('اتلغ�
 $('cSave').onclick=()=>savePending();
 $('cCancel').onclick=()=>{if(pending&&pending.mode==='edit'){pending=queue.shift()||null;showCard()}else cancelPending()};
 $('cDel').onclick=async()=>{if(!pending||pending.mode!=='edit')return;
+  if(!canDel()&&!ownRecent(pending)){toast('الحذف للمدير بس');return}
+  const st=(counts.find(c=>c.id===meta.current)||{}).store||'',u=usedIn(pending,st);
+  if(u.length){toast(`مينفعش يتحذف: الصنف ده عليه ${u.length===1?'إذن تحويل':u.length+' أذون تحويل'} (${u.slice(0,3).map(t=>t.no).join('، ')}). عدّل الكمية بدل الحذف.`);return}
   if($('cDel').dataset.sure!=='1'){$('cDel').dataset.sure='1';$('cDel').textContent='متأكد؟ دوس تاني';setTimeout(()=>{$('cDel').dataset.sure='';$('cDel').textContent='حذف الصنف'},4000);return}
   $('cDel').dataset.sure='';$('cDel').textContent='حذف الصنف';
   try{await db.doc(curPath()+'/'+pending.id).delete();toast('اتحذف: '+pending.name);pending=queue.shift()||null;showCard()}catch(e){toast('محذفش. جرّب تاني.')}};
@@ -651,6 +659,8 @@ $('list').addEventListener('click',e=>{const b=e.target.closest('.it');if(!b)ret
   if(pending&&pending.mode==='new')queue.unshift(pending);
   pending={...it,mode:'edit',heard:'',catTouched:true};showCard();$('card').scrollIntoView({block:'start',behavior:'smooth'})});
 $('undo').onclick=async()=>{if(!lastSaved||!db){toast('مفيش حاجة أرجّعها.');return}
+  const st=(counts.find(c=>c.id===meta.current)||{}).store||'',it=items.find(i=>i.id===lastSaved.id);
+  if(!lastSaved.prev&&it&&usedIn(it,st).length){toast('مينفعش أرجّع: الصنف ده عليه إذن تحويل.');return}
   try{const p=curPath()+'/'+lastSaved.id;if(lastSaved.prev){const {id,...d}=lastSaved.prev;await db.doc(p).set(d)}else await db.doc(p).delete();lastSaved=null;toast('رجّعت آخر صنف')}catch(e){toast('مقدرتش أرجّع.')}};
 
 /* ---------- typing box ---------- */
@@ -826,7 +836,6 @@ $('gCopy').onclick=async()=>{const ss=allStores(),ag=aggregate().sort((a,b)=>a.c
   try{await navigator.clipboard.writeText(L.join('\n'));toast('اتنسخ الملخص')}catch(e){toast('النسخ مش متاح هنا')}};
 
 /* ---------- transfers between warehouses ---------- */
-let transfers=[],trLines=[],trWatch=false;
 const trById=new Map();
 function watchTransfers(){if(trWatch||!db)return;trWatch=true;
   const put=(s,tag)=>{for(const [k,v] of trById)if(v._tag===tag)trById.delete(k);
@@ -867,7 +876,7 @@ function renderTr(){
     return`<div class="trc"><div class="h"><b>إذن ${esc(t.no||'')} · ${esc(short(t.from))} ← ${esc(short(t.to))}</b><span class="st-${esc(t.status)}">${esc(st)}</span></div>
       <div class="sub">${esc(t.date||'')} · عمله ${esc(t.byName||'')}${t.recName?' · استلمه '+esc(t.recName):''}${t.note?' · '+esc(t.note):''} · ${fmt(q)} قطعة</div>
       <table><thead><tr><th>الصنف</th><th>الكمية</th><th>بالقطعة</th></tr></thead><tbody>${(t.lines||[]).map(l=>`<tr><td>${esc(itemLabel(l))}</td><td>${esc(qtyTxt(l.q,l.per,l.unit))}${+l.per?` <small style="color:var(--mut)">(×${fmt(l.per)})</small>`:''}</td><td class="n num">${fmt(l.q)}</td></tr>`).join('')}</tbody></table>
-      ${t.status==='sent'?`<div class="acts">${can(t)?`<button class="btn gold" type="button" data-recv="${esc(t.id)}">استلام في ${esc(short(t.to))}</button>`:''}${canStore(t.from)?`<button class="btn del" type="button" data-cancel="${esc(t.id)}">إلغاء الإذن</button>`:''}</div>`:''}</div>`};
+      ${t.status==='sent'||canDel()?`<div class="acts">${t.status==='sent'&&can(t)?`<button class="btn gold" type="button" data-recv="${esc(t.id)}">استلام في ${esc(short(t.to))}</button>`:''}${t.status==='sent'&&canStore(t.from)?`<button class="btn del" type="button" data-cancel="${esc(t.id)}">إلغاء الإذن</button>`:''}${canDel()&&canStore(t.from)&&canStore(t.to)?`<button class="btn del" type="button" data-deltr="${esc(t.id)}">حذف الإذن</button>`:''}</div>`:''}</div>`};
   const inc=list.filter(t=>t.status==='sent');
   $('trIn').innerHTML=inc.length?inc.map(card).join(''):'<div class="empty">مفيش تحويلات مستنية.</div>';
   $('trList').innerHTML=list.length?list.slice(0,100).map(card).join(''):'<div class="empty">لسه مفيش تحويلات.</div>'}}
@@ -932,6 +941,23 @@ $('trGo').onclick=async()=>{
   ops.push({path:'transfers/'+tid,data:tr});
   try{await db.batch(ops);trLines=[];$('trNote').value='';$('trMsg').textContent='';toast(`اتعمل إذن ${no}${now?' واتستلم':' — مستني الاستلام في '+short(to)}`);renderTr()}
   catch(e){$('trMsg').textContent='التحويل متمش. اتأكد إن ليك صلاحية على المخزنين.'}};
+/* take quantities back out of a warehouse's latest count (used when deleting a received voucher) */
+function takeFromStore(st,lines,ops,skipId){const c=latestOf(st);if(!c)throw new Error('none');const have=gItems[st]||[],acc={};
+  for(const l of lines){const ex=have.find(i=>norm(i.name)===norm(l.name)&&colorKey(i.color||'')===colorKey(l.color||'')&&unitOf(i)===(l.unit||'كرتونة')&&(+i.per||0)===(+l.per||0));
+    if(!ex)throw new Error('missing');acc[ex.id]=acc[ex.id]||{ex,sub:0};acc[ex.id].sub+=+l.q||0}
+  for(const k in acc){const {ex,sub}=acc[k];if(sub>total(ex))throw new Error('short');const {id,...b}=ex;
+    const left=total(b)-sub,other=usedIn(ex,st).filter(t=>t.id!==skipId).length;
+    if(!left&&!other)ops.push({path:`counts/${c.id}/items/${id}`,del:true});
+    else ops.push({path:`counts/${c.id}/items/${id}`,data:{...b,...repack(b.per,left),t:Date.now()}})}}
+$('vTr').addEventListener('click',async e=>{const dl=e.target.closest('[data-deltr]');if(!dl)return;
+  const t=transfers.find(x=>x.id===dl.dataset.deltr);if(!t||!canDel())return;
+  if(dl.dataset.sure!=='1'){dl.dataset.sure='1';dl.textContent=t.status==='received'?'هيرجّع الكميات للمخزنين — دوس تاني':t.status==='sent'?'هيرجّع الكمية — دوس تاني':'متأكد؟ دوس تاني';setTimeout(()=>{dl.dataset.sure='';dl.textContent='حذف الإذن'},5000);return}
+  const ops=[];
+  try{
+    if(t.status==='sent')await addToStore(t.from,t.lines,ops);
+    if(t.status==='received'){takeFromStore(t.to,t.lines,ops,t.id);await addToStore(t.from,t.lines,ops)}
+    ops.push({path:'transfers/'+t.id,del:true});await db.batch(ops);toast('اتحذف إذن '+t.no+(t.status==='cancelled'?'':' ورجعت الكميات'))}
+  catch(err){toast(err&&err.message==='short'?`مينفعش: الكمية مش موجودة كلها في ${short(t.to)} دلوقتي (اتصرف منها).`:err&&err.message==='missing'?`مينفعش: الصنف مش موجود في ${short(t.to)} دلوقتي.`:'الحذف متمش.')}});
 $('vTr').addEventListener('click',async e=>{const r=e.target.closest('[data-recv]'),c=e.target.closest('[data-cancel]');if(!r&&!c)return;
   const id=(r||c).dataset.recv||(r||c).dataset.cancel,t=transfers.find(x=>x.id===id);if(!t||t.status!=='sent')return;
   const b=r||c;if(b.dataset.sure!=='1'){b.dataset.sure='1';const o=b.textContent;b.textContent='متأكد؟ دوس تاني';setTimeout(()=>{b.dataset.sure='';b.textContent=o},4000);return}
@@ -1029,7 +1055,7 @@ function renderAdmin(){
   $('reqs').innerHTML=pend.length?pend.sort((a,b)=>(b.t||0)-(a.t||0)).map(r=>`<div class="mem"><span class="av">${esc((r.name||'؟').trim().charAt(0))}</span><div><div class="nm">${esc(r.name||'بدون اسم')}</div><div class="sub">${esc(r.email||'')} · ${esc(since(r.t||0))}</div></div><div class="acts"><button class="btn gold" type="button" data-ok="${esc(r.id)}">وافق</button><button class="btn del" type="button" data-no="${esc(r.id)}">ارفض</button></div></div>`).join(''):'<div class="empty">مفيش طلبات مستنية.</div>';
   const live=codesList.filter(c=>!usedList.includes(c.id));
   $('codes').innerHTML=live.sort((a,b)=>(b.t||0)-(a.t||0)).map(c=>`<div class="mem"><span class="av">#</span><div><div class="codeBig num">${esc(c.id)}</div><div class="sub">اتعمل ${esc(since(c.t||0))} · لسه متستخدمش</div></div><div class="acts"><button class="btn ghost" type="button" data-cp="${esc(c.id)}">نسخ</button><button class="btn del" type="button" data-rm="${esc(c.id)}">إلغاء</button></div></div>`).join('');
-  $('allowed').innerHTML=acc.length?acc.sort((a,b)=>(b.t||0)-(a.t||0)).map(a=>`<div class="mem"><span class="av">${esc((a.name||'؟').trim().charAt(0))}</span><div><div class="nm">${esc(a.name||'بدون اسم')}</div><div class="sub">${a.status==='blocked'?'موقوف':(a.via==='code'?'دخل برقم سري':'وافقت عليه')} · ${esc(a.email||'')}</div></div><div class="acts">${a.status==='blocked'?`<button class="btn" type="button" data-ok="${esc(a.id)}">رجّعه</button>`:`<button class="btn del" type="button" data-block="${esc(a.id)}">إيقاف</button>`}</div>${a.status==='blocked'?'':`<div class="chips"><small>المخازن اللي يشتغل عليها (لو مفيش ولا واحد متعلّم يبقى كلهم):</small>${STORES.map(st=>`<button type="button" data-uid="${esc(a.id)}" data-st="${esc(st)}" aria-pressed="${(a.stores||[]).includes(st)}">${esc(st.replace(/^مخزن /,''))}</button>`).join('')}</div>`}</div>`).join(''):'<div class="empty">لسه محدش.</div>'}
+  $('allowed').innerHTML=acc.length?acc.sort((a,b)=>(b.t||0)-(a.t||0)).map(a=>`<div class="mem"><span class="av">${esc((a.name||'؟').trim().charAt(0))}</span><div><div class="nm">${esc(a.name||'بدون اسم')}</div><div class="sub">${a.status==='blocked'?'موقوف':(a.via==='code'?'دخل برقم سري':'وافقت عليه')} · ${esc(a.email||'')}</div></div><div class="acts">${a.status==='blocked'?`<button class="btn" type="button" data-ok="${esc(a.id)}">رجّعه</button>`:`<button class="btn del" type="button" data-block="${esc(a.id)}">إيقاف</button>`}</div>${a.status==='blocked'?'':`<div class="chips"><small>الصلاحيات:</small><button type="button" data-uid="${esc(a.id)}" data-perm="del" aria-pressed="${!!(a.perms&&a.perms.del)}">حذف الأصناف والأذون</button></div><div class="chips"><small>المخازن اللي يشتغل عليها (لو مفيش ولا واحد متعلّم يبقى كلهم):</small>${STORES.map(st=>`<button type="button" data-uid="${esc(a.id)}" data-st="${esc(st)}" aria-pressed="${(a.stores||[]).includes(st)}">${esc(st.replace(/^مخزن /,''))}</button>`).join('')}</div>`}</div>`).join(''):'<div class="empty">لسه محدش.</div>'}
 const strip=o=>Object.fromEntries(Object.entries(o).filter(([k])=>k!=='id'));
 $('adminArea').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!db)return;
   try{
@@ -1037,6 +1063,8 @@ $('adminArea').addEventListener('click',async e=>{const b=e.target.closest('butt
     else if(b.dataset.no){await db.doc('users/'+b.dataset.no).delete();toast('اترفض الطلب')}
     else if(b.dataset.block){const u=usersList.find(x=>x.id===b.dataset.block);await db.doc('users/'+u.id).set({...strip(u),status:'blocked'});toast('اتوقّف')}
     else if(b.dataset.rm){await db.doc('codes/'+b.dataset.rm).delete()}
+    else if(b.dataset.uid&&b.dataset.perm){const u=usersList.find(x=>x.id===b.dataset.uid);if(!u)return;const perms={...(u.perms||{})};perms[b.dataset.perm]=!perms[b.dataset.perm];
+      await db.doc('users/'+u.id).set({...strip(u),perms});toast((u.name||'')+(perms.del?': يقدر يحذف':': مش هيقدر يحذف'))}
     else if(b.dataset.uid&&b.dataset.st){const u=usersList.find(x=>x.id===b.dataset.uid);if(!u)return;const cur=new Set(u.stores||[]);cur.has(b.dataset.st)?cur.delete(b.dataset.st):cur.add(b.dataset.st);
       const stores=STORES.filter(x=>cur.has(x));await db.doc('users/'+u.id).set({...strip(u),stores});toast((u.name||'')+': '+(stores.length?stores.map(x=>x.replace(/^مخزن /,'')).join('، '):'كل المخازن'))}
     else if(b.dataset.cp){const txt='رابط تطبيق الجرد: '+$('appLink').value+'\nادخل بحساب جوجل واكتب الرقم السري: '+b.dataset.cp;try{await navigator.clipboard.writeText(txt);toast('اتنسخ الرابط والرقم')}catch(e2){toast('الرقم: '+b.dataset.cp)}}
@@ -1072,9 +1100,9 @@ function start(){
     if(!$('gName').value)$('gName').value=myName;
     if(isAdmin){unlock();startOnce();watchAdmin();return}
     db.doc('users/'+u.uid).onSnapshot(s=>{const a=s.exists?s.data():null;
-      if(a&&a.status==='ok'){myName=a.name||myName;const ns=Array.isArray(a.stores)?a.stores:[];
-        if(started&&JSON.stringify(ns)!==JSON.stringify(myStores||[])){location.reload();return}
-        myStores=ns.length?ns:null;unlock();startOnce()}
+      if(a&&a.status==='ok'){myName=a.name||myName;const ns=Array.isArray(a.stores)?a.stores:[],np=a.perms||{};
+        if(started&&(JSON.stringify(ns)!==JSON.stringify(myStores||[])||JSON.stringify(np)!==JSON.stringify(myPerms))){location.reload();return}
+        myStores=ns.length?ns:null;myPerms=np;unlock();startOnce()}
       else if(a&&a.status==='blocked')lock('الدخول اتوقّف','صاحب التطبيق وقّف دخولك. كلّمه لو ده غلط.',null);
       else if(a&&a.status==='pending')lock('طلبك مستني الموافقة','أول ما صاحب التطبيق يوافق، الصفحة هتفتح لوحدها. ولو معاك رقم سري اكتبه هنا.','form');
       else lock('اطلب الدخول','اكتب اسمك واطلب الدخول. لو معاك رقم سري من صاحب التطبيق اكتبه وهتدخل على طول.','form')},

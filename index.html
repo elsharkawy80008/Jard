@@ -384,6 +384,13 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
     <button class="btn gold" id="newCode" type="button">اطلع رقم سري جديد</button>
     <div id="codes" style="margin-top:10px"></div>
   </div>
+  <div class="box" style="border-color:var(--red)">
+    <h3 style="color:var(--red)">تصفير البرنامج</h3>
+    <p class="hint" style="color:var(--mut)">بيمسح <b>كل الجرد في كل المخازن وكل أذون التحويل</b>، والبرنامج يبدأ فاضي من الأول. الناس اللي وافقت عليهم وصلاحياتهم وفودافون كاش مش بيتمسحوا. نزّل Excel الأول لو محتاج نسخة.</p>
+    <label for="rsTxt" style="font-size:14px">اكتب كلمة <b>تصفير</b> علشان تأكّد</label>
+    <div style="display:flex;gap:8px;margin-top:4px"><input id="rsTxt" autocomplete="off"><button class="btn del" id="rsGo" type="button">صفّر البرنامج</button></div>
+    <div id="rsMsg" style="margin-top:8px;font-weight:700"></div>
+  </div>
   <div class="box">
     <h3>المسموحلهم بالدخول</h3>
     <div id="allowed"><div class="empty">لسه محدش.</div></div>
@@ -882,7 +889,7 @@ function renderTr(){
     return`<div class="trc"><div class="h"><b>إذن ${esc(t.no||'')} · ${esc(short(t.from))} ← ${esc(short(t.to))}</b><span class="st-${esc(t.status)}">${esc(st)}</span></div>
       <div class="sub">${esc(t.date||'')} · عمله ${esc(t.byName||'')}${t.recName?' · استلمه '+esc(t.recName):''}${t.editName?' · عدّله '+esc(t.editName):''}${t.note?' · '+esc(t.note):''} · ${fmt(q)} قطعة</div>
       <table><thead><tr><th>الصنف</th><th>الكمية</th><th>بالقطعة</th></tr></thead><tbody>${(t.lines||[]).map(l=>`<tr><td>${esc(itemLabel(l))}</td><td>${esc(qtyTxt(l.q,l.per,l.unit))}${+l.per?` <small style="color:var(--mut)">(×${fmt(l.per)})</small>`:''}</td><td class="n num">${fmt(l.q)}</td></tr>`).join('')}</tbody></table>
-      ${t.status!=='cancelled'||canDel()?`<div class="acts">${t.status==='sent'&&can(t)?`<button class="btn gold" type="button" data-recv="${esc(t.id)}">استلام في ${esc(short(t.to))}</button>`:''}${t.status==='sent'&&canStore(t.from)?`<button class="btn del" type="button" data-cancel="${esc(t.id)}">إلغاء الإذن</button>`:''}${t.status!=='cancelled'&&canStore(t.from)&&(t.status==='sent'||canStore(t.to))?`<button class="btn ghost" type="button" data-edtr="${esc(t.id)}">تعديل</button>`:''}${canDel()&&canStore(t.from)&&canStore(t.to)?`<button class="btn del" type="button" data-deltr="${esc(t.id)}">حذف الإذن</button>`:''}</div>`:''}</div>`};
+      ${t.status!=='cancelled'||canDel()||isAdmin?`<div class="acts">${t.status==='sent'&&can(t)?`<button class="btn gold" type="button" data-recv="${esc(t.id)}">استلام في ${esc(short(t.to))}</button>`:''}${t.status==='sent'&&canStore(t.from)?`<button class="btn del" type="button" data-cancel="${esc(t.id)}">إلغاء الإذن</button>`:''}${t.status!=='cancelled'&&canStore(t.from)&&(t.status==='sent'||canStore(t.to))?`<button class="btn ghost" type="button" data-edtr="${esc(t.id)}">تعديل</button>`:''}${canDel()&&canStore(t.from)&&canStore(t.to)?`<button class="btn del" type="button" data-deltr="${esc(t.id)}">حذف الإذن</button>`:''}${isAdmin?`<button class="btn del" type="button" data-forcetr="${esc(t.id)}">حذف بدون إرجاع</button>`:''}</div>`:''}</div>`};
   const inc=list.filter(t=>t.status==='sent');
   $('trIn').innerHTML=inc.length?inc.map(card).join(''):'<div class="empty">مفيش تحويلات مستنية.</div>';
   $('trList').innerHTML=list.length?list.slice(0,100).map(card).join(''):'<div class="empty">لسه مفيش تحويلات.</div>'}}
@@ -973,6 +980,10 @@ function takeFromStore(st,lines,ops,skipId){const c=latestOf(st);if(!c)throw new
     const left=total(b)-sub,other=usedIn(ex,st).filter(t=>t.id!==skipId).length;
     if(!left&&!other&&canDel())ops.push({path:`counts/${c.id}/items/${id}`,del:true});
     else ops.push({path:`counts/${c.id}/items/${id}`,data:{...b,...repack(b.per,left),t:Date.now()}})}}
+$('vTr').addEventListener('click',async e=>{const fb=e.target.closest('[data-forcetr]');if(!fb||!isAdmin)return;
+  const t=transfers.find(x=>x.id===fb.dataset.forcetr);if(!t)return;
+  if(fb.dataset.sure!=='1'){fb.dataset.sure='1';fb.textContent='هيتمسح والكميات زي ما هي — دوس تاني';setTimeout(()=>{fb.dataset.sure='';fb.textContent='حذف بدون إرجاع'},5000);return}
+  try{await db.doc('transfers/'+t.id).delete();toast('اتمسح إذن '+t.no+' من غير ما الكميات تتغيّر')}catch(err){toast('الحذف متمش.')}});
 $('vTr').addEventListener('click',async e=>{const dl=e.target.closest('[data-deltr]');if(!dl)return;
   const t=transfers.find(x=>x.id===dl.dataset.deltr);if(!t||!canDel())return;
   if(dl.dataset.sure!=='1'){dl.dataset.sure='1';dl.textContent=t.status==='received'?'هيرجّع الكميات للمخزنين — دوس تاني':t.status==='sent'?'هيرجّع الكمية — دوس تاني':'متأكد؟ دوس تاني';setTimeout(()=>{dl.dataset.sure='';dl.textContent='حذف الإذن'},5000);return}
@@ -1093,6 +1104,17 @@ $('adminArea').addEventListener('click',async e=>{const b=e.target.closest('butt
       const stores=STORES.filter(x=>cur.has(x));await db.doc('users/'+u.id).set({...strip(u),stores});toast((u.name||'')+': '+(stores.length?stores.map(x=>x.replace(/^مخزن /,'')).join('، '):'كل المخازن'))}
     else if(b.dataset.cp){const txt='رابط تطبيق الجرد: '+$('appLink').value+'\nادخل بحساب جوجل واكتب الرقم السري: '+b.dataset.cp;try{await navigator.clipboard.writeText(txt);toast('اتنسخ الرابط والرقم')}catch(e2){toast('الرقم: '+b.dataset.cp)}}
   }catch(err){toast('محصلش. جرّب تاني.')}});
+$('rsGo').onclick=async()=>{if(!isAdmin||!db)return;const M=$('rsMsg');
+  if(norm($('rsTxt').value.trim())!==norm('تصفير')){M.textContent='اكتب كلمة «تصفير» الأول.';return}
+  $('rsGo').disabled=true;M.textContent='بيمسح…';
+  try{const ops=[];
+    const tr=await db.collection('transfers').get();tr.docs.forEach(d=>ops.push({path:'transfers/'+d.id,del:true}));
+    const cs=await db.collection('counts').get();
+    for(const c of cs.docs){const its=await db.collection('counts/'+c.id+'/items').get();its.docs.forEach(d=>ops.push({path:`counts/${c.id}/items/${d.id}`,del:true}));ops.push({path:'counts/'+c.id,del:true})}
+    for(let i=0;i<ops.length;i+=400)await db.batch(ops.slice(i,i+400));
+    try{localStorage.removeItem('jard.cur')}catch(e){}
+    M.textContent=`اتصفّر: اتمسح ${cs.docs.length} جرد و ${tr.docs.length} إذن. الصفحة هتفتح من جديد…`;setTimeout(()=>location.reload(),1500)}
+  catch(err){M.textContent='التصفير متمش. اتأكد إن قواعد الحماية الجديدة اترفعت.';$('rsGo').disabled=false}};
 $('newCode').onclick=async()=>{if(!db)return;const a=new Uint32Array(1);crypto.getRandomValues(a);const code=String(100000+a[0]%900000);
   try{await db.doc('codes/'+code).set({t:Date.now()});toast('الرقم السري: '+code)}catch(e){toast('مقدرتش أطلع رقم')}};
 

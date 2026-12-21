@@ -58,6 +58,7 @@ service cloud.firestore {
       allow read: if canStore(resource.data.store);
       allow create: if canStore(request.resource.data.store);
       allow update: if canStore(resource.data.store) && canStore(request.resource.data.store);
+      allow delete: if owner();
       match /items/{iid} {
         allow read: if canStore(countStore(cid));
         allow create, update: if canStore(getAfter(/databases/$(db)/documents/counts/$(cid)).data.store);

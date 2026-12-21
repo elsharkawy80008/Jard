@@ -550,7 +550,8 @@ function showCard(){
   const c=$('card');if(!pending){c.hidden=true;$('queue').textContent='';return}
   c.hidden=false;
   const linked=pending.code&&CAT.has(pending.code);
-  const sg=(!linked&&String(pending.name||'').trim())?catSearch(pending.name,5):[];
+  const cIn=!linked&&codeIn(pending.name||'');
+  const sg=cIn?[CAT.get(cIn)]:(!linked&&String(pending.name||'').trim())?catSearch(pending.name,5):[];
   $('cSug').innerHTML=sg.length?'<small>من دليل الأصناف (دوس على الصح):</small>'+sg.map(x=>`<button type="button" data-cc="${esc(x.code)}" aria-pressed="false">${esc(x.name)} <span dir="ltr" style="opacity:.7">${esc(x.code)}</span></button>`).join(''):(pending.code&&CAT.get(pending.code)?`<small>مربوط بالسيستم: كود ${esc(pending.code)} · ${esc(CAT.get(pending.code).cat)}</small>`:'');
   for(const [id,k] of [['cName','name'],['cCat','cat'],['cColor','color'],['cCode','code'],['cPcs','pcs'],['cCtn','ctn'],['cPer','per']]){const e=$(id);if(document.activeElement!==e)e.value=pending[k]===0||pending[k]?pending[k]:''}
   showUnit();

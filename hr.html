@@ -570,7 +570,7 @@ $('#empForm').onsubmit=async ev=>{ev.preventDefault();
   const code=$('#ef-code').value.trim();
   if(code&&Object.values(S.emps).some(x=>String(x.code)===code&&x.id!==V.editEmp)){toast('كود البصمة ده متسجل لموظف تاني',true);return}
   const id=V.editEmp||uid();
-  const e={id,name:$('#ef-name').value.trim(),code,job:$('#ef-job').value.trim(),phone:$('#ef-phone').value.trim(),hire:$('#ef-hire').value,salary:num($('#ef-salary').value),allow:num($('#ef-allow').value),fixed:num($('#ef-fixed').value),start:$('#ef-start').value||'09:00',end:$('#ef-end').value||'17:00',off:WD.map((_,i)=>i).filter(i=>$('#ef-off-'+i).checked),active:$('#ef-active').checked};
+  const e={...(S.emps[id]||{}),id,name:$('#ef-name').value.trim(),code,job:$('#ef-job').value.trim(),phone:$('#ef-phone').value.trim(),hire:$('#ef-hire').value,salary:num($('#ef-salary').value),allow:num($('#ef-allow').value),fixed:num($('#ef-fixed').value),start:$('#ef-start').value||'09:00',end:$('#ef-end').value||'17:00',off:WD.map((_,i)=>i).filter(i=>$('#ef-off-'+i).checked),active:$('#ef-active').checked};
   if(!e.name){toast('اكتب اسم الموظف',true);return}
   try{S.emps[id]=e;await put('employees/'+id,e);toast('تم حفظ '+e.name);$('#empFormBox').hidden=true;V.editEmp=null;$('#empForm').reset();render()}catch(err){toast('الحفظ فشل: '+err.message,true)}};
 $('#empDel').onclick=async()=>{const e=S.emps[V.editEmp];if(!e)return;if(!await ask(`حذف ${e.name} نهائياً مع كل حضوره وحوافزه؟ لو عايز توقفه بس، شيل علامة "شغال حالياً".`))return;
@@ -659,7 +659,9 @@ function rDev(){const C=S.cfg;rBridge();if(document.activeElement?.closest('#dev
   const opts='<option value="">اختار الموظف…</option>'+empList().map(e=>`<option value="${esc(e.id)}">${esc(e.name)}${e.code?' ('+esc(e.code)+')':''}</option>`).join('');
   $('#unknownCodes').innerHTML=un.length?`<p style="margin:0 0 8px">الأكواد دي جت من الجهاز ومش مربوطة بموظف. اختار كل كود بتاع مين، والحضور هيتحسب له على طول:</p>`+
     un.sort((a,b)=>num(a)-num(b)).map(c=>`<div class="tools" style="margin:4px 0;flex-wrap:nowrap"><b class="num" style="min-width:3em">كود ${esc(c)}</b>${dn(c)?`<span class="mut" style="min-width:6em">${esc(dn(c))}</span>`:''}<select data-pin="${esc(c)}" style="flex:1">${opts}</select></div>`).join('')+
-    `<p class="help">كود الموظف في السيستم بيتحفظ عنده، وكود البصمة بيبقى الكود ده.</p>`:'مفيش.'}
+    `<p class="help">كود الموظف في السيستم بيتحفظ عنده، وكود البصمة بيبقى الكود ده.</p><button class="btn ghost" type="button" id="unkClear">دي أكواد قديمة — امسح القايمة</button>`:'مفيش.'}
+document.addEventListener('click',async ev=>{if(ev.target.id!=='unkClear')return;if(!await ask('تمسح قايمة الأكواد دي؟ البصمات القديمة بتاعتها مش هتتحسب لحد. لو ظهر كود جديد بعد كده هيظهر هنا تاني.'))return;
+  await saveCfg({unknown:[]},true);toast('اتمسحت');render()});
 document.addEventListener('change',async ev=>{const sel=ev.target.closest('select[data-pin]');if(!sel||!sel.value)return;const pin=sel.dataset.pin,e=S.emps[sel.value];if(!e)return;
   const clash=Object.values(S.emps).find(x=>x.id!==e.id&&String(x.code)===pin);if(clash){toast(`الكود ${pin} مربوط بـ ${clash.name} بالفعل`,true);sel.value='';return}
   if(!await ask(`كود البصمة ${pin} يبقى بتاع ${e.name}؟`)){sel.value='';return}

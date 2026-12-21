@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>نسخ كود مستقبل البصمات</title>
+<style>body{margin:0;font:18px/1.6 Tahoma,sans-serif;background:#F5F1E6;color:#173537;padding:20px}button{width:100%;padding:18px;font:700 22px Tahoma;background:#BF935B;color:#173537;border:0;border-radius:14px}#m{margin:14px 0;font-weight:700;min-height:1.6em}textarea{width:100%;height:50vh;font:12px monospace;direction:ltr;border:1px solid #ccc;border-radius:8px}</style></head>
+<body><h2>كود مستقبل البصمات</h2><button id="b">انسخ الكود</button><div id="m"></div><textarea id="t" readonly>جاري التحميل…</textarea>
+<script>
+fetch('worker.js',{cache:'no-store'}).then(r=>r.text()).then(x=>{t.value=x});
+b.onclick=async()=>{try{await navigator.clipboard.writeText(t.value);m.textContent='✓ اتنسخ. ارجع للمحرر في Cloudflare والصقه.'}catch(e){t.focus();t.select();document.execCommand('copy');m.textContent='✓ اتنسخ (لو مااتنسخش: دوس مطوّل على النص تحت واختار نسخ).'}};
+</script></body></html>

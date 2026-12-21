@@ -351,6 +351,17 @@ tfoot td{font-weight:700;background:var(--steel)}
     <p class="help">ينفع ملف <b>attlog.dat</b> اللي بتنزّله من الجهاز على فلاشة (USB ← Download ← Attendance)، أو ملف Excel/CSV لتقرير الحركات من برنامج ZKTeco على الكمبيوتر. البرنامج بيعتبر أول بصمة في اليوم هي الحضور وآخر بصمة هي الانصراف، والتواريخ المكتوبة يوم/شهر/سنة.</p>
     <div id="importResult"></div>
   </div>
+  <div class="panel" id="mgrPanel">
+    <h3>مديرين الفروع</h3>
+    <p style="margin:0 0 8px">مدير الفرع بيفتح أبلكيشن «بصمة الشرقاوي» بحسابه، ويقدر يحدد مكان فرعه ويضيف الناس اللي شغالة معاه. مبيشوفش مرتبات ولا أي فرع تاني.</p>
+    <form id="mgrForm"><div class="grid">
+      <div><label for="mg-name">اسم المدير</label><input id="mg-name"></div>
+      <div><label for="mg-email">إيميل جوجل بتاعه</label><input id="mg-email" type="email" dir="ltr" placeholder="name@gmail.com"></div>
+      <div><label for="mg-site">الفرع</label><select id="mg-site"></select></div>
+      <div id="mg-bwrap"><label for="mg-branch">اسم الفرع الجديد</label><input id="mg-branch" placeholder="فرع السوق"></div>
+    </div><div class="tools" style="margin-top:10px"><button class="btn" type="submit">+ إضافة مدير فرع</button></div></form>
+    <div class="tw"><table class="stack"><thead><tr><th>المدير</th><th>الفرع</th><th>موظفين</th><th></th></tr></thead><tbody id="mgrRows"></tbody></table></div>
+  </div>
   <div class="panel" id="mpPanel">
     <h3>بصمة الموبايل (من غير جهاز)</h3>
     <p style="margin:0 0 8px">كل موظف يفتح اللينك ده على موبايله، ويدخل بحساب جوجل بتاعه، ويدوس «تسجيل حضور» وهو جوه الفرع. اكتب إيميله في صفحة الموظف الأول.</p>
@@ -515,11 +526,27 @@ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='p'){
 /* ---------- mobile check-in: staff accounts, branch sites, phone punches ---------- */
 async function syncStaff(e,oldMail){try{
   if(oldMail&&oldMail!==e.email)await db.doc('hr_staff/'+oldMail).delete();
-  if(e.email&&e.active!==false)await db.doc('hr_staff/'+e.email).set({emp:e.id,code:e.code||'',name:e.name,job:e.job||''});
+  const keep=(S.staff[e.email]||{});
+  if(e.email&&e.active!==false)await db.doc('hr_staff/'+e.email).set({emp:e.id,code:e.code||'',name:e.name,job:e.job||'',...(keep.site?{site:keep.site}:{}),...(keep.by?{by:keep.by}:{})});
   else if(e.email)await db.doc('hr_staff/'+e.email).delete()}catch(err){toast('ربط حساب الموبايل فشل: '+err.message,true)}}
-S.sites={};S.mp={};
+S.sites={};S.mp={};S.staff={};S.mgrs={};S.roster=null;
+/* roster = names/codes only (no salaries) so branch managers can pick their people */
+let rosterT=0;function syncRoster(){if(!S.ready||S.roster==null)return;clearTimeout(rosterT);rosterT=setTimeout(async()=>{try{
+  for(const e of Object.values(S.emps)){const r={name:e.name||'',code:String(e.code||''),job:e.job||'',active:e.active!==false},o=S.roster[e.id];
+    if(!o||o.name!==r.name||o.code!==r.code||o.job!==r.job||o.active!==r.active)await db.doc('hr_roster/'+e.id).set(r)}
+  for(const id of Object.keys(S.roster))if(!S.emps[id])await db.doc('hr_roster/'+id).delete()}catch(err){}},1500)}
+function rMgr(){const b=$('#mgrRows');if(!b)return;const sel=$('#mg-site');if(sel&&document.activeElement!==sel){const v=sel.value;
+    sel.innerHTML='<option value="">+ فرع جديد (المدير يحدد مكانه)</option>'+Object.entries(S.sites).map(([id,x])=>`<option value="${esc(id)}">${esc(x.name)}</option>`).join('');sel.value=v}
+  const L=Object.entries(S.mgrs),cnt=id=>Object.values(S.staff).filter(x=>x.site===id).length;
+  b.innerHTML=L.length?L.map(([m,x])=>`<tr><td><b>${esc(x.name)}</b><br><small dir="ltr">${esc(m)}</small></td><td>${esc(S.sites[x.site]?.name||'—')}${S.sites[x.site]&&!S.sites[x.site].lat?'<br><small class="mut">لسه المكان متحددش</small>':''}</td><td class="n">${cnt(x.site)}</td><td><button class="btn ghost" type="button" data-mdel="${esc(m)}">شيل الصلاحية</button></td></tr>`).join(''):'<tr><td colspan="4" class="mut">مفيش مديرين فروع لسه.</td></tr>'}
+$('#mgrForm').onsubmit=async ev=>{ev.preventDefault();const name=$('#mg-name').value.trim(),mail=$('#mg-email').value.trim().toLowerCase();let site=$('#mg-site').value;
+  if(!name||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){toast('اكتب الاسم وإيميل جوجل صح',true);return}
+  try{if(!site){const bn=$('#mg-branch').value.trim();if(!bn){toast('اكتب اسم الفرع الجديد',true);return}site=uid();const x={name:bn,lat:0,lng:0,r:100};S.sites[site]=x;await put('sites/'+site,x)}
+    await db.doc('hr_managers/'+mail).set({name,site});$('#mgrForm').reset();toast('بقى مدير '+(S.sites[site]?.name||'الفرع'))}catch(err){toast('الحفظ فشل: '+err.message,true)}};
+$('#mg-site').onchange=()=>{$('#mg-bwrap').hidden=!!$('#mg-site').value};
+$('#mgrRows').onclick=async e=>{const b=e.target.closest('[data-mdel]');if(!b)return;if(!await ask('تشيل صلاحية مدير الفرع من الحساب ده؟ الموظفين المربوطين هيفضلوا زي ما هم.'))return;try{await db.doc('hr_managers/'+b.dataset.mdel).delete()}catch(err){toast(err.message,true)}};
 function rSites(){const b=$('#siteRows');if(!b)return;const L=Object.entries(S.sites);
-  b.innerHTML=L.length?L.map(([id,x])=>`<tr><td><b>${esc(x.name)}</b></td><td class="n" dir="ltr">${(+x.lat).toFixed(5)}, ${(+x.lng).toFixed(5)}</td><td class="n">${num(x.r)} م</td><td><a class="lnk" href="https://maps.google.com/?q=${x.lat},${x.lng}" target="_blank" rel="noopener">الخريطة</a></td><td><button class="btn ghost" type="button" data-sdel="${esc(id)}">حذف</button></td></tr>`).join(''):'<tr><td colspan="5" class="mut">لسه مفيش أماكن. ضيف مكان الفرع عشان بصمة الموبايل تشتغل.</td></tr>';
+  b.innerHTML=L.length?L.map(([id,x])=>`<tr><td><b>${esc(x.name)}</b></td><td class="n" dir="ltr">${x.lat?(+x.lat).toFixed(5)+', '+(+x.lng).toFixed(5):'<span class="mut">لسه متحددش</span>'}</td><td class="n">${num(x.r)} م</td><td><a class="lnk" href="https://maps.google.com/?q=${x.lat},${x.lng}" target="_blank" rel="noopener">الخريطة</a></td><td><button class="btn ghost" type="button" data-sdel="${esc(id)}">حذف</button></td></tr>`).join(''):'<tr><td colspan="5" class="mut">لسه مفيش أماكن. ضيف مكان الفرع عشان بصمة الموبايل تشتغل.</td></tr>';
   const st=$('#mpLink');if(st)st.textContent=new URL('me.html',location.href).href}
 $('#siteHere').onclick=()=>{if(!navigator.geolocation){toast('الموقع مش متاح هنا',true);return}toast('بيحدد مكانك…');
   navigator.geolocation.getCurrentPosition(g=>{$('#st-lat').value=g.coords.latitude.toFixed(6);$('#st-lng').value=g.coords.longitude.toFixed(6);toast(`تمام — الدقة ±${Math.round(g.coords.accuracy)} متر`)},()=>toast('مقدرتش أعرف المكان. اسمح بالموقع وجرّب تاني.',true),{enableHighAccuracy:true,timeout:20000,maximumAge:0})};
@@ -635,6 +662,7 @@ function rEmps(){
 function openEmp(e){V.editEmp=e?e.id:null;$('#empFormBox').hidden=false;$('#empFormTitle').textContent=e?'تعديل: '+e.name:'موظف جديد';$('#empDel').hidden=!e;
   const f={name:'',code:'',job:'',phone:'',hire:'',salary:'',allow:'',fixed:'',start:'09:00',end:'17:00',off:[5],active:true,...(e||{})};
   for(const k of['name','code','job','phone','email','hire','salary','allow','fixed','start','end'])$('#ef-'+k).value=f[k]??'';
+  if(!f.email&&f.id){const m=Object.entries(S.staff).find(([,x])=>x.emp===f.id);if(m)$('#ef-email').value=m[0]}
   WD.forEach((_,i)=>$('#ef-off-'+i).checked=(f.off||[]).map(Number).includes(i));$('#ef-active').checked=f.active!==false;
   $('#empFormBox').scrollIntoView({behavior:'smooth',block:'start'});$('#ef-name').focus()}
 $('#empNew').onclick=()=>openEmp(null);
@@ -729,7 +757,7 @@ $('#holForm').onsubmit=async ev=>{ev.preventDefault();let a=$('#hf-from').value,
 $('#holRows').onclick=async e=>{const b=e.target.closest('[data-hd]');if(!b)return;try{await del('holidays/'+b.dataset.hd);delete S.hol[b.dataset.hd];rHol()}catch(err){toast(err.message,true)}};
 
 /* ---------- device & import ---------- */
-function rDev(){const C=S.cfg;rBridge();rSites();rMp();if(document.activeElement?.closest('#devForm')==null){$('#dv-ip').value=C.ip||'';$('#dv-port').value=C.port||'4370';$('#dv-key').value=C.key||'0'}
+function rDev(){const C=S.cfg;rBridge();rSites();rMp();rMgr();if(document.activeElement?.closest('#devForm')==null){$('#dv-ip').value=C.ip||'';$('#dv-port').value=C.port||'4370';$('#dv-key').value=C.key||'0'}
   const codes=new Set(Object.values(S.emps).flatMap(e=>[String(e.code||''),...(e.pins||[]).map(String)]));const un=(S.cfg.unknown||[]).filter(c=>!codes.has(String(c)));
   const dn=c=>(S.devUsers||{})[c]||((S.dev&&S.dev.users)||[]).find(u=>String(u.uid)===String(c))?.name||'';
   const opts='<option value="">اختار الموظف…</option>'+empList().map(e=>`<option value="${esc(e.id)}">${esc(e.name)}${e.code?' ('+esc(e.code)+')':''}</option>`).join('');
@@ -843,8 +871,11 @@ timer=setTimeout(()=>{if(!S.ready)setSync('err','مش قادر يوصل للبي
   const fail=err=>setSync('err','مشكلة في الاتصال: '+(err?.message||err));
   db.doc('hr_config/main').onSnapshot(s=>{S.cfg={...DEF,...(s.exists?s.data():{})};mark('cfg')},fail);
   const sub=(col,key,fn)=>db.collection('hr_'+col).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=fn?fn(d.id,d.data()):d.data());S[key]=o;mark(col)},fail);
-  sub('employees','emps',(id,d)=>({...d,id}));sub('att','att');sub('adj','adj');sub('holidays','hol');sub('loans','loans');
-  db.collection('hr_sites').onSnapshot(q=>{S.sites={};q.docs.forEach(d=>S.sites[d.id]=d.data());rSites()},()=>{});
+  sub('employees','emps',(id,d)=>({...d,id}));db.collection('hr_employees').onSnapshot(()=>setTimeout(syncRoster,300),()=>{});sub('att','att');sub('adj','adj');sub('holidays','hol');sub('loans','loans');
+  db.collection('hr_sites').onSnapshot(q=>{S.sites={};q.docs.forEach(d=>S.sites[d.id]=d.data());rSites();rMgr()},()=>{});
+  db.collection('hr_staff').onSnapshot(q=>{S.staff={};q.docs.forEach(d=>S.staff[d.id]=d.data());rMgr()},()=>{});
+  db.collection('hr_managers').onSnapshot(q=>{S.mgrs={};q.docs.forEach(d=>S.mgrs[d.id]=d.data());rMgr()},()=>{});
+  db.collection('hr_roster').onSnapshot(q=>{S.roster={};q.docs.forEach(d=>S.roster[d.id]=d.data());syncRoster()},()=>{});
   db.collection('hr_mpunch',['t','>',Date.now()-400*864e5]).onSnapshot(q=>{S.mp={};q.docs.forEach(d=>S.mp[d.id]=d.data());rMp();autoApply()},()=>{});
   db.doc('hr_device/users').onSnapshot(s=>{S.devUsers=(s.exists&&s.data().map)||{};if(location.hash==='#device')rBridge()},()=>{});
   db.doc('hr_device/status').onSnapshot(s=>{S.dev=s.exists?s.data():null;if(location.hash==='#device')rBridge()},()=>{});

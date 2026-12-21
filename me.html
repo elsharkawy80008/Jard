@@ -30,6 +30,13 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
 .btn.gold{background:var(--gold);border-color:var(--gold)}
 [hidden]{display:none!important}
 .mut{color:#4A5B5C;font-size:14px}
+#mgr h2{margin:0 0 4px;font:800 20px Cairo}#mgr h3{margin:18px 0 8px;font:800 16px Cairo}
+#mgr label{display:block;font-size:13px;color:#4A5B5C;margin-top:8px}
+#mgr input,#mgr select{width:100%;box-sizing:border-box;border:1px solid #D5CCB4;border-radius:10px;padding:10px 12px;font:600 16px Cairo;background:#fff;color:var(--brand)}
+.row2{display:flex;gap:8px}.row2>*{flex:1}
+.loc{border-radius:12px;padding:10px 12px;margin:8px 0;font-weight:700}.loc.no{background:#F6E3E6;color:#6B1D2A}.loc.yes{background:#E3F1EA;color:#1D5A44}
+.ppl li{gap:8px}.ppl small{display:block;color:#4A5B5C;font-weight:400}.ppl button{border:0;background:none;color:#6B1D2A;font:700 22px Cairo;padding:0 6px}
+.btn.full{width:100%;margin-top:10px}
 #inst{display:flex;gap:12px;align-items:center;background:var(--brand);color:var(--ivory);border-radius:16px;padding:12px 14px}
 #inst img{width:48px;height:48px;border-radius:12px;flex:none}#inst div{flex:1;line-height:1.4}#inst small{color:var(--sand);font-size:13px}
 #inst .btn{color:var(--brand);background:var(--gold);border-color:var(--gold);padding:8px 14px;white-space:nowrap}#inst .x{background:none;border:0;color:var(--sand);font-size:20px;padding:4px}
@@ -106,6 +113,22 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
   <div id="inst" hidden><img src="bassma-192.png" alt=""><div><b>نزّل «بصمة الشرقاوي» على موبايلك</b><br><small id="instS">يبقى أيقونة لوحده على الشاشة ويفتح كأبلكيشن.</small></div><button class="btn" id="instB" type="button">تثبيت</button><button class="x" id="instX" type="button" aria-label="إخفاء">×</button></div>
   <div class="card" id="signin" hidden><p style="margin-top:0">ادخل بحساب جوجل بتاعك عشان تسجّل حضورك وانصرافك.</p><button class="btn gold" id="inBtn" type="button">ادخل بحساب جوجل</button></div>
   <div class="card" id="nolink" hidden><b>حسابك لسه مش مربوط بموظف.</b><p>ابعت الإيميل ده للمدير عشان يربطه بيك:</p><p dir="ltr" style="font-weight:700" id="myMail"></p><button class="btn" id="out1" type="button">دخول بحساب تاني</button></div>
+  <div class="card" id="mgr" hidden>
+    <h2>إدارة <span id="mgName"></span></h2><div class="mut">إنت مدير الفرع ده: حدد مكانه وضيف الناس اللي شغالة فيه.</div>
+    <h3>📍 مكان الفرع</h3>
+    <div class="loc no" id="mgLoc">لسه مكان الفرع متحددش.</div>
+    <div class="row2"><div><label for="mgR">النطاق المسموح (متر)</label><input id="mgR" type="number" min="20" max="1000" value="100"></div><div><label for="mgN">اسم الفرع</label><input id="mgN"></div></div>
+    <button class="btn gold full" id="mgHere" type="button">📍 حدد مكان الفرع من مكاني دلوقتي</button>
+    <div class="mut" style="margin-top:6px">اقف جوه الفرع والـ GPS شغال، ودوس الزرار.</div>
+    <div id="mmsg" class="msg" hidden style="margin-top:10px"></div>
+    <h3>👥 الناس اللي بتبصم في الفرع (<span id="mgCnt">0</span>)</h3>
+    <ul class="ppl" id="mgPpl"></ul>
+    <label for="mgEmp">ضيف موظف</label><input id="mgEmp" list="mgList" placeholder="اكتب الاسم أو الكود"><datalist id="mgList"></datalist>
+    <label for="mgMail">إيميل جوجل بتاعه</label><input id="mgMail" type="email" dir="ltr" placeholder="name@gmail.com">
+    <button class="btn full" id="mgAdd" type="button">+ ضيفه على الفرع</button>
+    <h3>🕘 بصمات الفرع النهارده</h3>
+    <ul id="mgToday"><li class="mut">لسه مفيش.</li></ul>
+  </div>
   <div id="app" hidden>
     <div class="card who"><div><b id="eName"></b><br><small id="eInfo"></small></div><button class="btn" id="out2" type="button" style="font-size:13px;padding:6px 10px">خروج</button></div>
     <div class="card clock"><div class="t" id="clk">--:--</div><div class="d" id="dte"></div></div>
@@ -140,7 +163,7 @@ const ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
 const hm=t=>new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
 function tick(){const d=new Date();$('clk').textContent=d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});$('dte').textContent=d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})}
 setInterval(tick,1000);tick();
-function show(id){['signin','nolink','app'].forEach(x=>$(x).hidden=x!==id)}
+function show(id){['signin','nolink','app','mgr'].forEach(x=>$(x).hidden=!String(id).split(' ').includes(x))}
 function say(t,c){const m=$('msg');m.hidden=!t;m.className='msg '+(c||'info');m.textContent=t||''}
 function dist(a,b,c,d){const R=6371000,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function renderToday(){const td=ymd(new Date()),list=mine.filter(p=>ymd(new Date(p.t))===td).sort((a,b)=>a.t-b.t);
@@ -148,7 +171,7 @@ function renderToday(){const td=ymd(new Date()),list=mine.filter(p=>ymd(new Date
   const out=list.length%2===1;$('go').classList.toggle('out',out);$('goT').textContent=out?'تسجيل انصراف':'تسجيل حضور'}
 const pos=()=>new Promise((ok,no)=>{if(!navigator.geolocation){no(new Error('nogeo'));return}navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:20000,maximumAge:0})});
 $('go').onclick=async()=>{if(busy)return;const last=mine.reduce((m,p)=>Math.max(m,p.t),0);if(Date.now()-last<60000){say('اتسجّلت من أقل من دقيقة.','info');return}
-  if(!sites.length){say('المدير لسه ماحددش مكان الفرع. كلّمه.','err');return}
+  if(!sites.length){say(staff.site?'مدير الفرع لسه ماحددش مكان الفرع. كلّمه.':'المدير لسه ماحددش مكان الفرع. كلّمه.','err');return}
   busy=true;$('go').disabled=true;say('بيحدد مكانك…','info');
   try{const g=await pos();const {latitude:lat,longitude:lng,accuracy}=g.coords;const acc=Math.round(accuracy);
     if(acc>150){say(`الموقع مش دقيق كفاية (±${acc} متر). شغّل الـ GPS أو اطلع مكان مفتوح وجرّب تاني.`,'err');return}
@@ -165,15 +188,49 @@ $('go').onclick=async()=>{if(busy)return;const last=mine.reduce((m,p)=>Math.max(
     else if(String(c).includes('permission'))say('التسجيل اترفض: إنت برّه النطاق أو ساعة الموبايل مش مظبوطة. ظبط الساعة أوتوماتيك وجرّب تاني.','err');
     else say('ماتسجلش، اتأكد من النت وجرّب تاني.','err')}
   finally{busy=false;$('go').disabled=false}};
+/* ---------- branch manager ---------- */
+let M=null,site={},roster={},ppl=[];
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function msay(t,c){const m=$('mmsg');m.hidden=!t;m.className='msg '+(c||'info');m.textContent=t||'';m.scrollIntoView({block:'nearest',behavior:'smooth'})}
+function rLoc(){const ok=site.lat&&site.lng;$('mgLoc').className='loc '+(ok?'yes':'no');
+  $('mgLoc').innerHTML=ok?`✓ المكان متحدد — نطاق ${site.r||100} متر · <a href="https://maps.google.com/?q=${site.lat},${site.lng}" target="_blank" rel="noopener">شوفه على الخريطة</a>`:'لسه مكان الفرع متحددش. اقف جوه الفرع ودوس الزرار تحت.';
+  if(document.activeElement!==$('mgN'))$('mgN').value=site.name||'';if(document.activeElement!==$('mgR'))$('mgR').value=site.r||100;$('mgName').textContent=site.name||'الفرع'}
+function rPpl(){$('mgCnt').textContent=ppl.length;$('mgPpl').innerHTML=ppl.length?ppl.sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(x=>`<li><span><b>${esc(x.name)}</b><small>كود ${esc(x.code)} · <span dir="ltr">${esc(x.mail)}</span></small></span><button type="button" data-rm="${esc(x.mail)}" aria-label="شيل">×</button></li>`).join(''):'<li class="mut">لسه محدش مضاف.</li>';
+  const used=new Set(ppl.map(x=>x.emp));$('mgList').innerHTML=Object.entries(roster).filter(([id,r])=>r.active!==false&&!used.has(id)).sort((a,b)=>a[1].name.localeCompare(b[1].name,'ar')).map(([id,r])=>`<option value="${esc(r.name)} — ${esc(r.code)}"></option>`).join('')}
+async function saveSite(patch){const x={name:($('mgN').value.trim()||site.name||'الفرع'),lat:site.lat||0,lng:site.lng||0,r:Math.max(20,Math.min(1000,Math.round(+$('mgR').value||100))),...patch,by:me,t:Date.now()};
+  await db.doc('hr_sites/'+M.site).save(x);site={...site,...x};rLoc()}
+function startMgr(m){M=m;
+  db.doc('hr_sites/'+m.site).onSnapshot(q=>{site=q.exists?q.data():{};rLoc()},()=>{});
+  db.collection('hr_roster').onSnapshot(q=>{roster={};q.docs.forEach(d=>roster[d.id]=d.data());rPpl()},()=>{});
+  db.collection('hr_staff',['site','==',m.site]).onSnapshot(q=>{ppl=q.docs.map(d=>({mail:d.id,...d.data()}));rPpl()},()=>{});
+  db.collection('hr_mpunch',['site','==',m.site]).onSnapshot(q=>{const td=ymd(new Date()),L=q.docs.map(d=>d.data()).filter(p=>ymd(new Date(p.t))===td).sort((a,b)=>b.t-a.t);
+    $('mgToday').innerHTML=L.length?L.map(p=>`<li><span>${esc(p.name||p.email)}</span><b>${hm(p.t)}</b></li>`).join(''):'<li class="mut">لسه مفيش.</li>'},()=>{});
+  $('mgHere').onclick=async()=>{const b=$('mgHere');b.disabled=true;msay('بيحدد مكانك…','info');
+    try{const g=await pos();const acc=Math.round(g.coords.accuracy);if(acc>60){msay(`الدقة ±${acc} متر، ده كتير. استنى شوية والـ GPS شغال وجرّب تاني.`,'err');return}
+      await saveSite({lat:+g.coords.latitude.toFixed(6),lng:+g.coords.longitude.toFixed(6)});msay(`✓ اتحدد مكان ${site.name} (الدقة ±${acc} متر). الموظفين يقدروا يبصموا دلوقتي.`,'ok')}
+    catch(e){msay(e&&e.code===1?'لازم تسمح بالموقع الأول.':e&&e.code?'مش قادر يحدد المكان، شغّل الـ GPS.':'الحفظ فشل: '+(e.message||e),'err')}finally{b.disabled=false}};
+  $('mgR').onchange=$('mgN').onchange=()=>saveSite({}).then(()=>msay('✓ اتحفظ','ok')).catch(e=>msay('الحفظ فشل: '+e.message,'err'));
+  $('mgAdd').onclick=async()=>{const v=$('mgEmp').value.trim(),mail=$('mgMail').value.trim().toLowerCase();
+    const hit=Object.entries(roster).find(([id,r])=>v===`${r.name} — ${r.code}`)||Object.entries(roster).find(([id,r])=>v&&(String(r.code)===v||r.name===v));
+    if(!hit){msay('اختار الموظف من القايمة.','err');return}if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){msay('اكتب إيميل جوجل صح.','err');return}
+    const [id,r]=hit;try{await db.doc('hr_staff/'+mail).save({emp:id,code:String(r.code||''),name:r.name,job:r.job||'',site:M.site,by:me});
+      $('mgEmp').value='';$('mgMail').value='';if(!ppl.some(x=>x.mail===mail)){ppl.push({mail,emp:id,code:r.code,name:r.name});rPpl()}msay(`✓ ${r.name} بقى يبصم في ${site.name||'الفرع'}. ابعتله لينك الأبلكيشن.`,'ok')}
+    catch(e){msay(String(e.code||e.message).includes('permission')?'الإيميل ده مربوط بفرع تاني. كلّم الإدارة.':'الحفظ فشل، اتأكد من النت.','err')}};
+  $('mgPpl').onclick=async e=>{const b=e.target.closest('[data-rm]');if(!b||!confirm('تشيله من الفرع؟ مش هيقدر يبصم بالموبايل.'))return;
+    try{await db.doc('hr_staff/'+b.dataset.rm).delete();ppl=ppl.filter(x=>x.mail!==b.dataset.rm);rPpl()}catch(e){msay('مقدرتش أشيله.','err')}};
+}
 (async()=>{await window.__fbReady;db=await claude.use('db');
   $('inBtn').onclick=()=>fbAuth.signIn().catch(()=>say('الدخول متمش.','err'));
   $('out1').onclick=$('out2').onclick=()=>fbAuth.signOut().then(()=>location.reload());
   fbAuth.onUser(async u=>{if(!u){show('signin');return}
     me=(u.email||'').toLowerCase();$('myMail').textContent=me;
-    let s;try{s=await db.doc('hr_staff/'+me).get()}catch(e){s={exists:false}}
-    if(!s.exists){show('nolink');return}
-    staff=s.data();show('app');$('eName').textContent=staff.name||u.displayName||me;$('eInfo').textContent=[staff.code&&'كود '+staff.code,staff.job].filter(Boolean).join(' · ');
-    db.collection('hr_sites').onSnapshot(q=>{sites=q.docs.map(d=>({id:d.id,...d.data()}));$('goS').textContent=sites.length?'لازم تكون جوه '+sites.map(x=>x.name).join(' أو '):'المدير لسه ماحددش مكان الفرع'},()=>{});
+    let s,m;try{[s,m]=await Promise.all([db.doc('hr_staff/'+me).get().catch(()=>({exists:false})),db.doc('hr_managers/'+me).get().catch(()=>({exists:false}))])}catch(e){s=m={exists:false}}
+    if(!s.exists&&!m.exists){show('nolink');return}
+    show([s.exists&&'app',m.exists&&'mgr'].filter(Boolean).join(' '));
+    if(m.exists)startMgr(m.data());
+    if(!s.exists)return;
+    staff=s.data();$('eName').textContent=staff.name||u.displayName||me;$('eInfo').textContent=[staff.code&&'كود '+staff.code,staff.job].filter(Boolean).join(' · ');
+    db.collection('hr_sites').onSnapshot(q=>{sites=q.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.lat&&x.lng&&(!staff.site||x.id===staff.site));$('goS').textContent=sites.length?'لازم تكون جوه '+sites.map(x=>x.name).join(' أو '):'المدير لسه ماحددش مكان الفرع'},()=>{});
     db.collection('hr_mpunch',['email','==',me]).onSnapshot(q=>{mine=q.docs.map(d=>d.data());renderToday()},()=>{});
   })})();
 }

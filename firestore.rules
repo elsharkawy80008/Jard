@@ -121,13 +121,38 @@ service cloud.firestore {
     match /hr_device/{d} { allow read, write: if owner(); }
     // بصمة الموبايل: كل موظف بيسجّل بحساب جوجل بتاعه، وجوه نطاق الفرع بس
     function myEmail() { return request.auth.token.email.lower(); }
-    match /hr_staff/{email} {
-      allow read: if owner() || (signed() && request.auth.token.email_verified == true && myEmail() == email);
+    function vEmail() { return signed() && request.auth.token.email_verified == true; }
+    // مدير الفرع: بيحدد مكان فرعه بس، ويربط موظفين فرعه بس (من غير مرتبات)
+    function mgr() { return vEmail() && exists(/databases/$(db)/documents/hr_managers/$(myEmail())); }
+    function mySite() { return get(/databases/$(db)/documents/hr_managers/$(myEmail())).data.site; }
+    match /hr_managers/{email} {
+      allow read: if owner() || (vEmail() && myEmail() == email);
       allow write: if owner();
+    }
+    match /hr_roster/{id} {
+      allow read: if owner() || mgr();
+      allow write: if owner();
+    }
+    function staffOk(d) {
+      return d.keys().hasOnly(['emp','code','name','job','site','by'])
+        && d.site == mySite() && d.by == myEmail()
+        && d.emp is string && exists(/databases/$(db)/documents/hr_roster/$(d.emp));
+    }
+    match /hr_staff/{email} {
+      allow read: if owner() || (vEmail() && myEmail() == email) || (mgr() && resource.data.site == mySite());
+      allow write: if owner();
+      allow create: if mgr() && email.matches('^[^@/ ]+@[^@/ ]+[.][^@/ ]+$') && staffOk(request.resource.data);
+      allow update: if mgr() && resource.data.site == mySite() && staffOk(request.resource.data);
+      allow delete: if mgr() && resource.data.site == mySite();
     }
     match /hr_sites/{id} {
       allow read: if signed();
       allow write: if owner();
+      allow update: if mgr() && mySite() == id
+        && request.resource.data.keys().hasOnly(['name','lat','lng','r','by','t'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.lat is number && request.resource.data.lng is number
+        && request.resource.data.r is number && request.resource.data.r >= 20 && request.resource.data.r <= 1000;
     }
     function inSite(p) {
       let s = get(/databases/$(db)/documents/hr_sites/$(p.site)).data;
@@ -136,7 +161,7 @@ service cloud.firestore {
       return dy * dy + dx * dx <= (s.r + p.acc) * (s.r + p.acc);
     }
     match /hr_mpunch/{id} {
-      allow read: if owner() || (signed() && resource.data.email == myEmail());
+      allow read: if owner() || (signed() && resource.data.email == myEmail()) || (mgr() && resource.data.site == mySite());
       allow create: if signed() && request.auth.token.email_verified == true
         && request.resource.data.keys().hasOnly(['emp','email','name','t','lat','lng','acc','site','dist'])
         && request.resource.data.email == myEmail()
@@ -149,6 +174,8 @@ service cloud.firestore {
         && request.resource.data.acc is number && request.resource.data.acc >= 0 && request.resource.data.acc <= 150
         && request.resource.data.site is string
         && exists(/databases/$(db)/documents/hr_sites/$(request.resource.data.site))
+        && (!('site' in get(/databases/$(db)/documents/hr_staff/$(myEmail())).data)
+            || get(/databases/$(db)/documents/hr_staff/$(myEmail())).data.site == request.resource.data.site)
         && inSite(request.resource.data);
       allow update: if false;
       allow delete: if owner();

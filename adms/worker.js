@@ -54,7 +54,7 @@ export default {
       return text("OK");
     } catch (e) {
       try { await status(env, { ok: false, err: String(e && e.message || e).slice(0, 300) }); } catch (_) {}
-      return text("ERROR", 500);
+      return text("ERROR: " + (e && e.message || e), 500);
     }
   },
 };

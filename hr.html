@@ -655,7 +655,16 @@ $('#holRows').onclick=async e=>{const b=e.target.closest('[data-hd]');if(!b)retu
 /* ---------- device & import ---------- */
 function rDev(){const C=S.cfg;rBridge();if(document.activeElement?.closest('#devForm')==null){$('#dv-ip').value=C.ip||'';$('#dv-port').value=C.port||'4370';$('#dv-key').value=C.key||'0'}
   const codes=new Set(Object.values(S.emps).map(e=>String(e.code||'')));const un=(S.cfg.unknown||[]).filter(c=>!codes.has(String(c)));
-  $('#unknownCodes').innerHTML=un.length?`الأكواد دي جت في البصمات ومش متسجلة لأي موظف: <b>${un.map(esc).join('، ')}</b>. ضيف موظف بالكود ده وبعدين ارفع الملف تاني.`:'مفيش.'}
+  const dn=c=>(S.devUsers||{})[c]||((S.dev&&S.dev.users)||[]).find(u=>String(u.uid)===String(c))?.name||'';
+  const opts='<option value="">اختار الموظف…</option>'+empList().map(e=>`<option value="${esc(e.id)}">${esc(e.name)}${e.code?' ('+esc(e.code)+')':''}</option>`).join('');
+  $('#unknownCodes').innerHTML=un.length?`<p style="margin:0 0 8px">الأكواد دي جت من الجهاز ومش مربوطة بموظف. اختار كل كود بتاع مين، والحضور هيتحسب له على طول:</p>`+
+    un.sort((a,b)=>num(a)-num(b)).map(c=>`<div class="tools" style="margin:4px 0;flex-wrap:nowrap"><b class="num" style="min-width:3em">كود ${esc(c)}</b>${dn(c)?`<span class="mut" style="min-width:6em">${esc(dn(c))}</span>`:''}<select data-pin="${esc(c)}" style="flex:1">${opts}</select></div>`).join('')+
+    `<p class="help">كود الموظف في السيستم بيتحفظ عنده، وكود البصمة بيبقى الكود ده.</p>`:'مفيش.'}
+document.addEventListener('change',async ev=>{const sel=ev.target.closest('select[data-pin]');if(!sel||!sel.value)return;const pin=sel.dataset.pin,e=S.emps[sel.value];if(!e)return;
+  const clash=Object.values(S.emps).find(x=>x.id!==e.id&&String(x.code)===pin);if(clash){toast(`الكود ${pin} مربوط بـ ${clash.name} بالفعل`,true);sel.value='';return}
+  if(!await ask(`كود البصمة ${pin} يبقى بتاع ${e.name}؟`)){sel.value='';return}
+  const n={...e,sysCode:e.sysCode||(e.code!==pin?e.code:''),code:pin};S.emps[e.id]=n;await put('employees/'+e.id,n);
+  await saveCfg({unknown:(S.cfg.unknown||[]).filter(x=>String(x)!==pin),lastPunchT:0},true);S.cfg.lastPunchT=0;toast(`اتربط كود ${pin} بـ ${e.name}`);autoApply();render()});
 $('#devForm').onsubmit=async ev=>{ev.preventDefault();await saveCfg({ip:$('#dv-ip').value.trim(),port:$('#dv-port').value.trim()||'4370',key:$('#dv-key').value.trim()||'0'});rDev()};
 /* ---------- automatic link: punches uploaded by the bridge on the company PC ---------- */
 S.dev=null;S.devUsers={};S.punches={};

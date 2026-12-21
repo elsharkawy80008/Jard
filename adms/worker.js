@@ -45,6 +45,8 @@ export default {
       }
       // 3) الجهاز بيسأل لو فيه أوامر له
       if (path === "/iclock/getrequest") {
+        // every 6 hours ask the device for its user list (names + fingerprint codes)
+        if (Date.now() - lastQ > 21600000) { lastQ = Date.now(); return text("C:101:DATA QUERY USERINFO\n"); }
         await status(env, { ok: true, err: "", model: sn, pc: "ADMS (من الجهاز مباشرة)" });
         return text("OK");
       }
@@ -138,6 +140,7 @@ async function saveUsers(env, users) {
   await commit(env, [{ update: { name: docName(env, "hr_device/users"), fields }, updateMask: { fieldPaths: paths } }]);
 }
 let lastStatus = 0;
+let lastQ = 0;
 async function status(env, o) {
   /* polls come every few seconds: write the heartbeat at most every 2 minutes, but always write news (punches, errors) */
   if (o.ok && o.punches == null && Date.now() - lastStatus < 120000) return;

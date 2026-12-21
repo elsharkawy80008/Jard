@@ -181,6 +181,9 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
 .msg{max-width:82%;align-self:flex-start;background:var(--steel);border-radius:14px 14px 14px 4px;padding:6px 12px}
 .msg.mine{align-self:flex-end;background:#173537;color:#F5F1E6;border-radius:14px 14px 4px 14px}.msg.mine .tm,.msg.mine .tm button{color:#D6A869}
 .msg .who{font-size:12px;font-weight:700;color:var(--wine)}.msg.mine .who{display:none}
+#chatForm .mic{width:48px;height:48px;min-width:48px;flex:none;padding:0;display:grid;place-items:center;box-shadow:none}#chatForm .mic svg{width:24px;height:24px}
+.msg img.ci{display:block;max-width:100%;width:240px;height:auto;min-height:60px;border-radius:10px;margin:4px 0;background:var(--line);object-fit:cover;cursor:zoom-in}
+#picView{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px}#picView[hidden]{display:none}#picView img{max-width:100%;max-height:85vh;object-fit:contain}
 .msg .tx{white-space:pre-wrap;word-break:break-word}.msg .tm{font-size:11px;color:var(--mut);text-align:end;display:flex;gap:8px;justify-content:flex-end}
 .msg .tm button{background:none;border:0;color:var(--mut);cursor:pointer;font:inherit;padding:0;text-decoration:underline}
 .dday{align-self:center;font-size:12px;color:var(--mut);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 10px}
@@ -385,8 +388,9 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
 <section id="vChat" hidden aria-label="الدردشة">
   <h2>دردشة الفريق</h2>
   <div class="box chatbox"><div id="chatList" aria-live="polite"><div class="empty">بيحمّل…</div></div>
-    <form id="chatForm" class="row chatin" autocomplete="off"><textarea id="chatTxt" rows="1" maxlength="1000" placeholder="اكتب رسالة…" aria-label="رسالة"></textarea><button class="mic" id="chatMic" type="button" hidden aria-label="اتكلم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="btn gold" type="submit">ابعت</button></form>
-    <p class="hint" style="color:var(--mut);margin:6px 0 0">الرسايل بتظهر لكل اللي شغالين على البرنامج. بيظهر آخر 30 يوم.</p></div>
+    <form id="chatForm" class="row chatin" autocomplete="off"><label class="mic" id="chatPic" aria-label="صورة من الكاميرا أو المعرض" style="cursor:pointer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><input type="file" id="chatFile" accept="image/*" hidden></label><textarea id="chatTxt" rows="1" maxlength="1000" placeholder="اكتب رسالة…" aria-label="رسالة"></textarea><button class="mic" id="chatMic" type="button" hidden aria-label="اتكلم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="btn gold" type="submit">ابعت</button></form>
+    <p class="hint" style="color:var(--mut);margin:6px 0 0">الرسايل بتظهر لكل اللي شغالين على البرنامج. بيظهر آخر 30 يوم. زرار الكاميرا بيصوّر أو يختار صورة، واللي مكتوب في الخانة بيتبعت معاها.</p></div>
+  <div id="picView" hidden role="dialog" aria-label="الصورة"><img id="picBig" alt=""><button class="btn gold" id="picClose" type="button">قفل</button></div>
 </section>
 <section id="vSet" hidden aria-label="الإعدادات">
   <h2>الإعدادات</h2>
@@ -907,8 +911,25 @@ function renderChat(scroll){const L=$('chatList');if(!L)return;
   const near=L.scrollHeight-L.scrollTop-L.clientHeight<80;let day='';
   L.innerHTML=chat.length?chat.map(m=>{const d=new Date(m.t||Date.now()),ds=d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
     const sep=ds!==day?(day=ds,`<div class="dday">${esc(ds)}</div>`):'';const mine=m.uid===me;
-    return sep+`<div class="msg${mine?' mine':''}"><div class="who">${esc(m.name||'')}</div><div class="tx">${esc(m.text||'')}</div><div class="tm">${(mine||isAdmin)?`<button type="button" data-delmsg="${esc(m.id)}">مسح</button>`:''}<span>${d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})}${m.pend?' ⏳':''}</span></div></div>`}).join(''):'<div class="empty">لسه مفيش رسايل. ابدأ إنت.</div>';
-  if(scroll||near)L.scrollTop=L.scrollHeight}
+    return sep+`<div class="msg${mine?' mine':''}"><div class="who">${esc(m.name||'')}</div>${m.img?`<img class="ci" data-ci="${esc(m.img)}" alt="صورة من ${esc(m.name||'')}"${m.w?` width="${+m.w}" height="${+m.h}"`:''}>`:''}${m.text?`<div class="tx">${esc(m.text)}</div>`:''}<div class="tm">${(mine||isAdmin)?`<button type="button" data-delmsg="${esc(m.id)}">مسح</button>`:''}<span>${d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})}${m.pend?' ⏳':''}</span></div></div>`}).join(''):'<div class="empty">لسه مفيش رسايل. ابدأ إنت.</div>';
+  if(scroll||near)L.scrollTop=L.scrollHeight;
+  L.querySelectorAll('img[data-ci]').forEach(im=>loadPic(im.dataset.ci).then(u=>{if(u){const k=near||scroll;im.src=u;if(k)im.onload=()=>{L.scrollTop=L.scrollHeight}}}))}
+const picCache=new Map();
+function loadPic(id){if(!picCache.has(id))picCache.set(id,db.doc('chatimg/'+id).get().then(d=>d.exists?d.data().data:'').catch(()=>{picCache.delete(id);return''}));return picCache.get(id)}
+/* shrink a photo so it fits in one record (~under 450 KB) */
+async function shrinkPic(file){const src=URL.createObjectURL(file);try{const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=src});
+  for(const [side,q] of [[1280,.72],[1100,.62],[900,.55],[720,.5]]){const k=Math.min(1,side/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k);
+    const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);const u=c.toDataURL('image/jpeg',q);if(u.length<450000)return{u,w,h}}
+  throw new Error('big')}finally{URL.revokeObjectURL(src)}}
+$('chatFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f||!db)return;
+  toast('بيجهّز الصورة…');let p;try{p=await shrinkPic(f)}catch(err){toast('مقدرتش أفتح الصورة دي');return}
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),t=Date.now(),tx=$('chatTxt').value.trim().slice(0,1000);
+  picCache.set(id,Promise.resolve(p.u));
+  db.batch([{path:'chatimg/'+id,data:{uid:me,data:p.u,t}},{path:'chat/'+id,data:{uid:me,name:myName||'بدون اسم',text:tx,img:id,w:p.w,h:p.h,t}}]).catch(()=>toast('الصورة ماتبعتتش. اتأكد من النت.'));
+  $('chatTxt').value='';$('chatTxt').style.height='';renderChat(true)});
+$('chatList').addEventListener('click',e=>{const im=e.target.closest('img[data-ci]');if(im&&im.src){$('picBig').src=im.src;$('picView').hidden=false}});
+$('picClose').onclick=()=>{$('picView').hidden=true;$('picBig').src=''};
+$('picView').addEventListener('click',e=>{if(e.target.id==='picView')$('picClose').click()});
 document.addEventListener('visibilitychange',()=>renderChat(false));
 $('chatForm').addEventListener('submit',e=>{e.preventDefault();const t=$('chatTxt').value.trim();if(!t||!db)return;
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -916,7 +937,8 @@ $('chatForm').addEventListener('submit',e=>{e.preventDefault();const t=$('chatTx
   $('chatTxt').value='';$('chatTxt').style.height='';renderChat(true)});
 $('chatTxt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('chatForm').requestSubmit()}});
 $('chatTxt').addEventListener('input',e=>{e.target.style.height='';e.target.style.height=Math.min(120,e.target.scrollHeight)+'px'});
-$('chatList').addEventListener('click',e=>{const b=e.target.closest('[data-delmsg]');if(!b)return;if(!confirm('تمسح الرسالة دي؟'))return;db.doc('chat/'+b.dataset.delmsg).delete().catch(()=>toast('مقدرتش أمسحها'))});
+$('chatList').addEventListener('click',e=>{const b=e.target.closest('[data-delmsg]');if(!b)return;if(!confirm('تمسح الرسالة دي؟'))return;const id=b.dataset.delmsg,m=chat.find(x=>x.id===id);
+  db.batch(m&&m.img?[{path:'chat/'+id,del:true},{path:'chatimg/'+m.img,del:true}]:[{path:'chat/'+id,del:true}]).catch(()=>toast('مقدرتش أمسحها'))});
 function ping(){if(!db||!me)return;const c=counts.find(c=>c.id===meta.current)||{};
   db.doc('team/'+me).set({last:Date.now(),store:c.store||'',name:myName||''}).catch(()=>{})}
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);if(m<3)return'شغال دلوقتي';if(m<60)return`من ${m} دقيقة`;const h=Math.round(m/60);if(h<24)return`من ${h} ساعة`;return new Date(t).toLocaleDateString('ar-EG')};

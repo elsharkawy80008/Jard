@@ -93,8 +93,16 @@ service cloud.firestore {
     match /chat/{id} {
       allow read: if approved();
       allow create: if approved() && request.resource.data.uid == request.auth.uid
-        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
-        && request.resource.data.t is number && request.resource.data.keys().hasOnly(['uid','name','text','t']);
+        && request.resource.data.text is string && request.resource.data.text.size() <= 1000
+        && (request.resource.data.text.size() > 0 || request.resource.data.img is string)
+        && request.resource.data.t is number && request.resource.data.keys().hasOnly(['uid','name','text','t','img','w','h']);
+      allow delete: if owner() || (approved() && resource.data.uid == request.auth.uid);
+    }
+    // صور الدردشة (كل صورة في سجل لوحدها، مضغوطة)
+    match /chatimg/{id} {
+      allow read: if approved();
+      allow create: if approved() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.data is string && request.resource.data.data.size() < 600000;
       allow delete: if owner() || (approved() && resource.data.uid == request.auth.uid);
     }
     match /meta/{m} { allow read: if approved(); allow write: if owner(); }

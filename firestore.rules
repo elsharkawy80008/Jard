@@ -109,5 +109,11 @@ service cloud.firestore {
     // فودافون كاش: لصاحب التطبيق بس
     match /vc_days/{d} { allow read, write: if owner(); }
     match /vc_settings/{s} { allow read, write: if owner(); }
+    // شؤون العاملين: للمدير بس
+    match /hr_config/{d} { allow read, write: if owner(); }
+    match /hr_employees/{d} { allow read, write: if owner(); }
+    match /hr_att/{d} { allow read, write: if owner(); }
+    match /hr_adj/{d} { allow read, write: if owner(); }
+    match /hr_holidays/{d} { allow read, write: if owner(); }
   }
 }

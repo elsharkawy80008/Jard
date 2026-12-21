@@ -108,7 +108,7 @@ body.locked .tabs,body.locked .meta,body.locked main{display:none!important}
   <p id="gWho" style="margin-top:16px;font-size:14px;color:var(--mut)" hidden><span id="gEmail"></span> · <button type="button" id="gOut" style="background:none;border:0;color:var(--ink);text-decoration:underline;cursor:pointer;min-height:44px">خروج وتغيير الحساب</button></p>
 </section>
 <div class="meta" id="metaBar"><div class="in">
-  <div class="store"><label for="fStore">اسم المخزن</label><select id="fStore"><option value="">اختار المخزن…</option><option>مخزن البدروم</option><option>مخزن المول</option><option>مخزن الهانجر</option><option>مخزن محل السوق</option><option>مخزن أمين فهمي</option></select></div>
+  <div class="store"><label for="fStore">اسم المخزن</label><select id="fStore"><option value="">اختار المخزن…</option><option>مخزن المشتريات</option><option>مخزن البدروم</option><option>مخزن المول</option><option>مخزن الهانجر</option><option>مخزن محل السوق</option><option>مخزن أمين فهمي</option></select></div>
   <div><label for="fKeeper">أمين المخزن</label><input id="fKeeper" placeholder="اسم أمين المخزن" autocomplete="off"></div>
   <div><label for="fDate">تاريخ الجرد</label><input id="fDate" type="date"></div>
   <div><label for="fCount">جرد المخزن ده</label><div class="row"><select id="fCount" aria-label="اختار جرد"></select><button class="btn" id="newCount" type="button">جرد جديد</button></div></div>
@@ -151,6 +151,7 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
 .typ .btn{align-self:stretch}
 </style>
 <main>
+<p class="hint" id="purHint" hidden style="background:color-mix(in srgb,var(--gold) 22%,var(--panel));border:1px solid var(--gold);border-radius:12px;padding:10px 14px;margin:12px 0 0"><b>مخزن المشتريات = مخزن الاستلام.</b> أي بضاعة جديدة واصلة سجّلها هنا (بالباركود أو بالكلام أو من «جرّده» في الإجمالي)، ولو الصنف موجود هتتزوّد على رصيده. وبعدين وزّعها على المخازن من <a href="#transfer">التحويلات</a>.</p>
 <div id="vStore">
 <section class="say" aria-label="تسجيل صنف">
   <div class="tools2"><button class="mic scanb" id="scanBtn" type="button" aria-label="امسح باركود"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg><br>باركود</span></button>
@@ -513,7 +514,7 @@ function localParse(text){
 /* ---------- state ---------- */
 let db=null,sample=null,dict=null,downloads=null;
 let meta={current:''},counts=[],items=[],unsubItems=null,ready=false;
-const STORES=['مخزن البدروم','مخزن المول','مخزن الهانجر','مخزن محل السوق','مخزن أمين فهمي'];
+const STORES=['مخزن المشتريات','مخزن البدروم','مخزن المول','مخزن الهانجر','مخزن محل السوق','مخزن أمين فهمي'];
 const latestOf=st=>counts.filter(c=>(c.store||'')===st).sort((a,b)=>(b.created||0)-(a.created||0))[0];
 let transfers=[],trLines=[],trWatch=false,trEdit=null;
 const lkey=l=>norm(l.name)+'|'+colorKey(l.color||'')+'|'+(l.unit||'كرتونة')+'|'+(+l.per||0);
@@ -542,7 +543,7 @@ function sync(state,txt){$('dot').className='dot '+(state||'');$('syncTxt').text
 
 /* ---------- rendering ---------- */
 function renderMeta(){
-  const c=counts.find(c=>c.id===meta.current)||{};
+  const c=counts.find(c=>c.id===meta.current)||{};if($('purHint'))$('purHint').hidden=c.store!=='مخزن المشتريات';
   for(const [id,k] of [['fStore','store'],['fKeeper','keeper'],['fDate','date']]){const e=$(id);if(document.activeElement===e)continue;
     if(id==='fStore'&&c.store&&![...e.options].some(o=>o.value===c.store))e.add(new Option(c.store,c.store));e.value=c[k]||''}
   const mine=counts.filter(x=>(x.store||'')===(c.store||'')).sort((a,b)=>(b.created||0)-(a.created||0));

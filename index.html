@@ -853,14 +853,26 @@ function localMatch(q,ag){
   return sc.filter(x=>x[1]>=Math.min(best,need)).map(x=>x[0])}
 /* voice replies: answer out loud when the question was spoken */
 const voiceOn=()=>{try{return localStorage.voiceReply!=='0'}catch(e){return true}};
-let arVoice=null;function pickVoice(){try{const v=speechSynthesis.getVoices();arVoice=v.find(x=>/^ar[-_]EG/i.test(x.lang))||v.find(x=>/^ar/i.test(x.lang))||null}catch(e){}}
+/* best Arabic voice: Egyptian neural voices first (Edge: «Salma/Shakir Online (Natural)»), then any Egyptian, then any Arabic */
+let arVoice=null;function pickVoice(){try{const v=speechSynthesis.getVoices().filter(x=>/^ar/i.test(x.lang));
+  const sc=x=>(/^ar[-_]EG/i.test(x.lang)?100:0)+(/natural|neural|online/i.test(x.name)?50:0)+(/salma|shakir|سلمى|شاكر/i.test(x.name)?20:0)+(/google/i.test(x.name)?10:0)+(x.localService?0:5);
+  arVoice=v.sort((a,b)=>sc(b)-sc(a))[0]||null}catch(e){}}
+/* numbers the Egyptian way: 340 → «تلتمية وأربعين» */
+const EU=['','واحد','اتنين','تلاتة','أربعة','خمسة','ستة','سبعة','تمانية','تسعة','عشرة','حداشر','اتناشر','تلتاشر','أربعتاشر','خمستاشر','ستاشر','سبعتاشر','تمنتاشر','تسعتاشر'];
+const ET=['','','عشرين','تلاتين','أربعين','خمسين','ستين','سبعين','تمانين','تسعين'],EH=['','مية','ميتين','تلتمية','ربعمية','خمسمية','ستمية','سبعمية','تمنمية','تسعمية'];
+const EK=['','ألف','ألفين','تلات تلاف','أربع تلاف','خمس تلاف','ست تلاف','سبع تلاف','تمن تلاف','تسع تلاف','عشر تلاف'];
+function eg99(n){return n<20?EU[n]:(n%10?EU[n%10]+' و':'')+ET[Math.floor(n/10)]}
+function eg999(n){const h=Math.floor(n/100),r=n%100;return[EH[h],r?eg99(r):''].filter(Boolean).join(' و')}
+function egNum(n){n=Math.round(+n||0);if(!n)return'صفر';if(n<0)return'سالب '+egNum(-n);if(n>=1e6)return n.toLocaleString('en-US');
+  const k=Math.floor(n/1000),r=n%1000;const kw=!k?'':k<=10?EK[k]:eg999(k)+' ألف';return[kw,r?eg999(r):''].filter(Boolean).join(' و')}
+let lastSpeech='';
 try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
 let noVoiceWarned=false;
 function sayOut(t){if(!t)return;try{if(listening&&dict){dict.stop().catch(()=>{});setMic(false)}
   if(!arVoice)pickVoice();if(!arVoice&&!noVoiceWarned){noVoiceWarned=true;toast('الجهاز ده معندوش صوت عربي — ممكن الرد يطلع غلط. من إعدادات الجهاز ضيف صوت «العربية (مصر)».',7000)}
-  const u=new SpeechSynthesisUtterance(String(t).replace(/(\d),(\d)/g,'$1$2'));u.lang=arVoice?arVoice.lang:'ar-EG';try{if(arVoice)u.voice=arVoice}catch(e){}u.rate=1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){toast('الصوت مش متاح هنا')}}
+  const u=new SpeechSynthesisUtterance(String(t).replace(/(\d),(\d)/g,'$1$2'));u.lang=arVoice?arVoice.lang:'ar-EG';try{if(arVoice)u.voice=arVoice}catch(e){}u.rate=1.05;u.pitch=1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){toast('الصوت مش متاح هنا')}}
 function paintVoice(){const b=$('askVoice');if(b){b.textContent=voiceOn()?'🔊':'🔇';b.title=voiceOn()?'الرد بالصوت شغال':'الرد بالصوت مقفول';b.setAttribute('aria-pressed',voiceOn())}}
-async function ask(q,opt){await askCore(q);if(opt&&opt.voice&&voiceOn())sayOut(lastAnswer)}
+async function ask(q,opt){lastSpeech='';await askCore(q);if(opt&&opt.voice&&voiceOn())sayOut(lastSpeech||lastAnswer)}
 async function askCore(q){
   q=String(q||'').trim();if(!q)return;const box=$('ans');box.hidden=false;
   const ag=aggregate();
@@ -893,12 +905,17 @@ $('ans').addEventListener('click',e=>{const b=e.target.closest('[data-jc]');if(b
 function showAnswer(q,{items:its,label}){
   const box=$('ans');
   if(!its.length){const cs=sysHits(q);
-    if(cs.length){lastAnswer=`${cs[0].name}: لسه متجردش في أي مخزن، بس موجود في السيستم${cs.length>1?` ومعاه ${cs.length-1} صنف تاني شبهه`:''}. دوس جرّده وابدأ.`;box.innerHTML=`<div class="h"><b>لسه متجردش في أي مخزن</b><span class="big num">0 <small>قطعة</small></span></div><div class="its">موجود في السيستم — دوس «جرّده» وابدأ عدّه:</div>`+sysRows(cs);return}
-    lastAnswer='مش لاقي صنف بالاسم ده.';box.innerHTML=`<div class="h"><b>${esc(lastAnswer)}</b></div><div class="its">جرّب تقول جزء من الاسم أو الكود، زي «العلياء» أو «مورا».</div>`;return}
+    if(cs.length){lastAnswer=`${cs[0].name}: لسه متجردش في أي مخزن، بس موجود في السيستم${cs.length>1?` ومعاه ${cs.length-1} صنف تاني شبهه`:''}. دوس جرّده وابدأ.`;
+      lastSpeech=`${cs[0].name} لسه محدش عدّه في أي مخزن، بس هو موجود في السيستم${cs.length>1?`، وفيه ${egNum(cs.length-1)} ${cs.length-1>10?'صنف':'أصناف'} تانية شبهه`:''}. دوس جرّده وابدأ عدّ.`;box.innerHTML=`<div class="h"><b>لسه متجردش في أي مخزن</b><span class="big num">0 <small>قطعة</small></span></div><div class="its">موجود في السيستم — دوس «جرّده» وابدأ عدّه:</div>`+sysRows(cs);return}
+    lastAnswer='مش لاقي صنف بالاسم ده.';lastSpeech='مش لاقي حاجة بالاسم ده. قول جزء من الاسم أو الكود وأنا أدوّرلك.';box.innerHTML=`<div class="h"><b>${esc(lastAnswer)}</b></div><div class="its">جرّب تقول جزء من الاسم أو الكود، زي «العلياء» أو «مورا».</div>`;return}
   const ss=allStores();const tot=sumBy(its,a=>a.total);
   const title=its.length===1?its[0].name+(its[0].color?' '+its[0].color:''):(label||its[0].cat);
   const per=ss.map(st=>{const rows=its.flatMap(a=>a.by[st]||[]);return[st,rows,sumBy(rows,total)]}).filter(x=>x[2]||x[1].length);
   lastAnswer=`${title}: ${fmt(tot)} قطعة. `+(per.length?per.map(([st,,n])=>`${st} ${fmt(n)}`).join('، '):'');
+  {const pc=n=>n===1?'قطعة واحدة':n===2?'قطعتين':`${egNum(n)} ${n%100>=3&&n%100<=10?'قطع':'قطعة'}`;
+   const parts=per.map(([st,,n])=>`${pc(n)} في ${st}`);
+   lastSpeech=!tot?`${title} متعدّش منه ولا قطعة لسه.`
+     :`عندنا من ${title} ${pc(tot)}`+(parts.length>1?`: ${parts.slice(0,-1).join('، ')}، و${parts[parts.length-1]}.`:parts.length?`، كلهم في ${per[0][0]}.`:'.')+(its.length>1?` ودول ${egNum(its.length)} ${its.length<=10?'أصناف':'صنف'}.`:'')}
   box.innerHTML=`<div class="h"><b>${esc(title)}</b><span class="big num">${fmt(tot)} <small>قطعة</small></span></div>
     <div class="its">${its.length>1?`${fmt(its.length)} صنف مطابق · `:''}موجود في ${fmt(per.length)} ${per.length===1?'مخزن':'مخازن'}</div>`+
     per.map(([st,rows,n])=>{const pc=sumBy(rows,x=>+x.pcs||0),pk=packsTxt(rows);
@@ -906,7 +923,7 @@ function showAnswer(q,{items:its,label}){
     (its.length>1?`<div class="its">${its.slice(0,30).map(a=>esc(a.name+(a.color?' '+a.color:''))+': '+fmt(a.total)).join(' · ')}${its.length>30?' …':''}</div>`:'')+
     (()=>{const cs=sysHits(q,its).slice(0,5);return cs.length?`<div class="its">أصناف تانية في السيستم لسه متجردتش:</div>`+sysRows(cs):''})()+
     `<div class="acts"><button class="btn ghost" type="button" id="speak">اسمع الرد</button><button class="btn ghost" type="button" id="ansShow">افتح في القايمة</button></div>`;
-  $('speak').onclick=()=>sayOut(lastAnswer);
+  $('speak').onclick=()=>sayOut(lastSpeech||lastAnswer);
   $('ansShow').onclick=()=>{its.forEach(a=>gOpen.add(a.k));$('gq').value=its.length===1?its[0].name:'';renderGroup();$('gList').scrollIntoView({behavior:'smooth'})}}
 $('askGo').onclick=()=>ask($('askBox').value);
 $('askVoice').onclick=()=>{try{localStorage.voiceReply=voiceOn()?'0':'1'}catch(e){}paintVoice();if(voiceOn())sayOut('تمام، هرد عليك بالصوت')};paintVoice();

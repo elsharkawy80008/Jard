@@ -145,7 +145,7 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
   <button class="mic" id="mic" type="button" hidden aria-label="ابدأ الكلام"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><br><span id="micTxt">اتكلم</span></span></button>
   <div>
     <h2>قول الصنف وعدده</h2>
-    <p class="hint">مثال: <b>«بطانية أصلا 6 كيلو لون بيج، 12 قطعة و 5 كراتين، الكرتونة فيها 10»</b>. وتقدر تقول <b>بالة</b> أو <b>شكارة</b> بدل الكرتونة. بعد ما يطلع الصنف قول <b>«تمام»</b> يتحفظ، أو <b>«الغي»</b>. لو المايك مش ظاهر، اكتب أو استخدم مايك الكيبورد.</p>
+    <p class="hint">مثال: <b>«بطانية أصلا 6 كيلو لون بيج، 12 قطعة و 5 كراتين، الكرتونة فيها 10»</b>. وتقدر تقول <b>بالة</b> أو <b>شكارة</b> بدل الكرتونة. ولو قلت العدد كله بالقطعة والكرتونة فيها كام، هيقسمه لكراتين وفرط لوحده. بعد ما يطلع الصنف قول <b>«تمام»</b> يتحفظ، أو <b>«الغي»</b>. لو المايك مش ظاهر، اكتب أو استخدم مايك الكيبورد.</p>
     <div class="live" id="live" aria-live="polite"></div>
     <div class="typ"><textarea id="sayBox" rows="2" placeholder="اكتب أو اتكلم هنا…"></textarea><button class="btn gold" id="sayGo" type="button">سجّل</button></div>
   </div>
@@ -183,7 +183,7 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
     <div class="w2"><label for="cCtn" id="lCtn">عدد الكراتين</label><input id="cCtn" type="number" inputmode="numeric" min="0"></div>
     <div class="w2"><label for="cPer" id="lPer">الكرتونة فيها كام قطعة</label><input id="cPer" type="number" inputmode="numeric" min="0"></div>
   </div>
-  <div class="warn" id="cWarn"></div>
+  <div class="warn" id="cWarn"></div><div id="cNote" style="color:var(--ok);font-weight:700;font-size:14px;margin-top:4px"></div>
   <div class="tot"><div class="big">الإجمالي: <span class="num" id="cTot">0</span> قطعة</div>
     <div class="acts"><button class="btn gold" id="cSave" type="button">حفظ (تمام)</button><button class="btn ghost" id="cCancel" type="button">إلغاء</button><button class="btn del" id="cDel" type="button" hidden>حذف الصنف</button></div></div>
   <div class="queue" id="queue"></div>
@@ -393,8 +393,8 @@ function localParse(text){
   const blank=m=>{firstQ=Math.min(firstQ,m.index);s=s.slice(0,m.index)+' '.repeat(m[0].length)+s.slice(m.index+m[0].length)};
   const take=(re,key,unit)=>{const m=s.match(re);if(m){it[key]=+m[1];if(unit&&!it.unit)it.unit=unit;blank(m)}};
   for(const [u,{re}] of Object.entries(UNITS)){
-    take(new RegExp('(?:^|\\s)(?:ال)?(?:'+re+')\\s*(?:الواحد[هة]\\s*)?(?:فيها|فيه|بها|بيها|تحتوي|=|ب)\\s*'+N),'per',u);
-    take(new RegExp('كل\\s*(?:'+re+')\\s*(?:فيها|فيه|بها|ب)?\\s*'+N),'per',u);
+    take(new RegExp('(?:^|\\s)(?:ال)?(?:'+re+')\\s*(?:الواحد[هة]\\s*)?(?:جواها|جواه|جوه|جوا|بداخلها|داخلها|بتشيل|تشيل|شايله|شايلة|فيها|فيه|بها|بيها|تحتوي|=|ب)\\s*'+N),'per',u);
+    take(new RegExp('كل\\s*(?:'+re+')\\s*(?:جواها|جواه|جوه|جوا|بداخلها|داخلها|بتشيل|تشيل|شايله|شايلة|فيها|فيه|بها|بيها|تحتوي|=|ب)?\\s*'+N),'per',u);
     take(new RegExp(N+'\\s*(?:قطع[هة]?|حت[هة]|حتت)?\\s*(?:في|فى|ف)\\s*(?:ال)?(?:'+re+')(?=\\s)'),'per',u);
     take(new RegExp('(?:^|\\s)بال(?:'+re+')\\s*'+N),'ctn',u);
     take(new RegExp(N+'\\s*(?:'+re+')(?=\\s)'),'ctn',u)}
@@ -424,6 +424,9 @@ const queue=[];        // more parsed items waiting for review
 let lastSaved=null;
 
 const total=it=>(+it.pcs||0)+(+it.ctn||0)*(+it.per||0);
+/* loose pieces that make full packs become packs: 22 pcs, 4 per carton -> +5 cartons, 2 pcs */
+function splitPcs(it){const per=+it.per||0,pcs=+it.pcs||0;if(per<=0||pcs<per)return 0;const k=Math.floor(pcs/per);it.ctn=(+it.ctn||0)+k;it.pcs=pcs-k*per;return k}
+const packName=(u,n)=>unitName(UNITS[u]?u:'كرتونة',n);
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200)}
 function sync(state,txt){$('dot').className='dot '+(state||'');$('syncTxt').textContent=txt}
 
@@ -477,7 +480,9 @@ function updTotal(){
   const u=UNITS[unitOf(pending)].one;
   if(+pending.ctn&&!+pending.per){const prev=findSameUnit(pending);w.push(prev&&+prev.per?`عدد القطع في ال${u} ناقص (آخر مرة كان ${prev.per}).`:`قول ال${u} فيها كام قطعة.`)}
   if(!+pending.pcs&&!+pending.ctn)w.push('مفيش عدد.');
-  $('cWarn').textContent=w.join(' ')}
+  const pv={...pending},k=splitPcs(pv);
+  const info=k?`هيتسجّل: ${fmt(pv.ctn)} ${packName(unitOf(pending),pv.ctn)}${pv.pcs?` و ${fmt(pv.pcs)} قطعة فرط`:''}.`:(pending.note||'');
+  $('cWarn').textContent=w.join(' ');$('cNote').textContent=info}
 for(const [id,k] of [['cName','name'],['cCat','cat'],['cColor','color'],['cPcs','pcs'],['cCtn','ctn'],['cPer','per']])
   $(id).addEventListener('input',e=>{if(!pending)return;const v=e.target.value;pending[k]=(k==='name'||k==='cat'||k==='color')?v:(v===''?0:+v);
     if(k==='cat')pending.catTouched=true;
@@ -495,7 +500,8 @@ function finish(p,heard){
   const it={name:String(p.name||'').trim(),color:String(p.color||'').trim(),unit:unitFrom(p.unit||'')||'كرتونة',pcs:+p.pcs||0,ctn:+p.ctn||0,per:+p.per||0,heard,mode:'new'};
   const same=findSame(it.name);if(same)it.name=same.name;
   if(it.color){const ec=items.map(i=>i.color).find(c=>c&&colorKey(c)===colorKey(it.color));if(ec)it.color=ec}
-  if(it.ctn&&!it.per){const su=findSameUnit(it);if(su)it.per=+su.per}
+  if(!it.per&&(it.ctn||it.pcs)){const su=findSameUnit(it);if(su)it.per=+su.per}
+  const from=it.pcs,k=splitPcs(it);if(k)it.note=`${fmt(from)} قطعة اتحوّلت لـ ${fmt(k)} ${packName(it.unit,k)}${it.pcs?` و ${fmt(it.pcs)} قطعة فرط`:''} (ال${UNITS[it.unit].one} فيها ${fmt(it.per)}).`;
   it.cat=(p.category&&String(p.category).trim())||existingCat(it.name)||catOf(it.name);
   const ex=[...new Set(items.map(i=>i.cat).filter(Boolean))].find(c=>norm(c)===norm(it.cat));if(ex)it.cat=ex;
   return it}
@@ -552,11 +558,12 @@ async function savePending(silent){
   if(!String(p.name||'').trim()){toast('اكتب اسم الصنف الأول.');return}
   if(!db){toast('الحفظ مش متاح دلوقتي. اتأكد إنك مسجّل دخول.');return}
   const data={by:me||'',name:p.name.trim(),color:String(p.color||'').trim(),unit:unitOf(p),cat:(p.cat||catOf(p.name)).trim(),pcs:+p.pcs||0,ctn:+p.ctn||0,per:+p.per||0,t:Date.now()};
+  splitPcs(data);
   try{
     if(p.mode==='edit'){await db.doc(curPath()+'/'+p.id).set(data);lastSaved=null;toast('اتعدّل: '+data.name)}
     else{
       const same=items.find(i=>norm(i.name)===norm(data.name)&&colorKey(i.color||'')===colorKey(data.color)&&unitOf(i)===data.unit&&((+i.per||0)===data.per||!data.ctn||!+i.ctn));
-      if(same){const prev={...same};const m={...data,pcs:(+same.pcs||0)+data.pcs,ctn:(+same.ctn||0)+data.ctn,per:data.per||+same.per||0,cat:same.cat||data.cat};
+      if(same){const prev={...same};const m={...data,pcs:(+same.pcs||0)+data.pcs,ctn:(+same.ctn||0)+data.ctn,per:data.per||+same.per||0,cat:same.cat||data.cat};splitPcs(m);
         await db.doc(curPath()+'/'+same.id).set(m);lastSaved={id:same.id,prev};toast(`اتضاف على «${data.name}${data.color?' '+data.color:''}» — الإجمالي ${fmt(total(m))} قطعة`)}
       else{const id=uid();await db.doc(curPath()+'/'+id).set(data);lastSaved={id,prev:null};if(!silent)toast(`اتسجل «${data.name}» — ${fmt(total(data))} قطعة`)}}
     flashId=lastSaved?lastSaved.id:p.id;

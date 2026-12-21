@@ -169,6 +169,7 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
 .card .heard{font-size:14px;color:var(--mut);margin:0 0 10px}
 .card .heard b{color:var(--ink)}
 .grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.ans .r.sys{grid-template-columns:minmax(0,1fr) auto auto;align-items:center}.ans .r.sys .q{grid-column:1/2;font-size:12px}.ans .r.sys [data-jc]{grid-row:1/3;grid-column:3;align-self:center;padding:8px 14px}
 .grid .w3{grid-column:span 3}.grid .pair{display:grid;grid-template-columns:1fr 1fr;gap:inherit}.grid .pair label{min-height:0}.grid .w2{grid-column:span 2}
 @media(max-width:620px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.grid .w3{grid-column:1/-1}.grid .w2{grid-column:span 1}.grid label{font-size:12px;line-height:1.3;min-height:2.6em}}
 .grid label,.grid .lbl{font-size:13px;color:var(--mut);display:block}
@@ -828,6 +829,8 @@ async function ask(q){
   q=String(q||'').trim();if(!q)return;const box=$('ans');box.hidden=false;
   const ag=aggregate();
   if(!ag.length){showAnswer(q,{items:[],label:''});return}
+  {const raw=digits(q).replace(/\D/g,''),bm=barcodes[raw],cq=codeIn(q)||(bm&&bm.sys)||'';
+   if(cq||raw.length>=4){const m=ag.filter(x=>Object.values(x.by).flat().some(i=>(cq&&i.code===cq)||(raw&&(i.bc===raw||i.code===raw))));if(m.length){showAnswer(q,{items:m,label:''});return}}}
   box.innerHTML='<div class="h"><b>بدوّر…</b></div>';
   let found=null;
   if(sample){try{
@@ -841,10 +844,20 @@ async function ask(q){
   if(!found||!found.items.length){const m=localMatch(q,ag);if(m.length||!found)found={items:m,label:''}}
   showAnswer(q,found)}
 let lastAnswer='';
+function sysHits(q,skip){const cq=codeIn(q),bm=barcodes[digits(q).trim()];let cs=catSearch(q,8);
+  const top=(cq&&CAT.get(cq))||(bm&&bm.sys&&CAT.get(bm.sys));if(top)cs=[top,...cs.filter(c=>c.code!==top.code)];
+  return cs.filter(c=>!(skip||[]).some(a=>norm(a.name)===norm(c.name))).slice(0,8)}
+const sysRows=cs=>cs.map(c=>`<div class="r sys"><span><b>${esc(c.name)}</b></span><span class="v num" dir="ltr">${esc(c.code)}</span><span class="q">${esc(c.cat)}</span><button class="btn gold sm" type="button" data-jc="${esc(c.code)}">جرّده</button></div>`).join('');
+function startFromCat(code){const c=CAT.get(code);if(!c)return;location.hash='store';
+  if(pending&&pending.mode==='new'&&(+pending.pcs||+pending.ctn)&&String(pending.name).trim())queue.unshift(pending);
+  const su=findByCode(c.code);const bc=(Object.values(barcodes).find(b=>b.sys===c.code)||{}).code||(su&&su.bc)||'';
+  pending={name:c.name,color:(su&&su.color)||'',unit:su?unitOf(su):'كرتونة',per:+(su&&su.per)||0,cat:c.cat,code:c.code,bc,pcs:0,ctn:0,heard:'من دليل السيستم',mode:'new',catTouched:true};
+  setTimeout(()=>{showCard();$('card').scrollIntoView({behavior:'smooth',block:'start'});if(!$('fStore').value)toast('اختار المخزن فوق، وبعدين قول العدد');else toast(`«${c.name}» — قول أو اكتب العدد`)},80)}
+$('ans').addEventListener('click',e=>{const b=e.target.closest('[data-jc]');if(b)startFromCat(b.dataset.jc)});
 function showAnswer(q,{items:its,label}){
   const box=$('ans');
-  if(!its.length){const cs=catSearch(q,8),cq=codeIn(q);if(cq)cs.unshift(CAT.get(cq));
-    if(cs.length){lastAnswer='الصنف ده لسه متجردش في أي مخزن.';box.innerHTML=`<div class="h"><b>لسه متجردش في أي مخزن</b><span class="big num">0 <small>قطعة</small></span></div><div class="its">موجود في دليل السيستم:</div>`+cs.map(c=>`<div class="r"><span><b>${esc(c.name)}</b></span><span class="v num" dir="ltr">${esc(c.code)}</span><span class="q">${esc(c.cat)}</span></div>`).join('');return}
+  if(!its.length){const cs=sysHits(q);
+    if(cs.length){lastAnswer='الصنف ده لسه متجردش في أي مخزن.';box.innerHTML=`<div class="h"><b>لسه متجردش في أي مخزن</b><span class="big num">0 <small>قطعة</small></span></div><div class="its">موجود في السيستم — دوس «جرّده» وابدأ عدّه:</div>`+sysRows(cs);return}
     lastAnswer='مش لاقي صنف بالاسم ده.';box.innerHTML=`<div class="h"><b>${esc(lastAnswer)}</b></div><div class="its">جرّب تقول جزء من الاسم أو الكود، زي «العلياء» أو «مورا».</div>`;return}
   const ss=allStores();const tot=sumBy(its,a=>a.total);
   const title=its.length===1?its[0].name+(its[0].color?' '+its[0].color:''):(label||its[0].cat);
@@ -855,6 +868,7 @@ function showAnswer(q,{items:its,label}){
     per.map(([st,rows,n])=>{const pc=sumBy(rows,x=>+x.pcs||0),pk=packsTxt(rows);
       return`<div class="r"><span><b>${esc(st)}</b></span><span class="v num">${fmt(n)}</span><span class="q">${[pc?fmt(pc)+' قطعة فرط':'',pk].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</span><span class="bar2"><i style="width:${tot?(n/tot*100).toFixed(1):0}%"></i></span></div>`}).join('')+
     (its.length>1?`<div class="its">${its.slice(0,30).map(a=>esc(a.name+(a.color?' '+a.color:''))+': '+fmt(a.total)).join(' · ')}${its.length>30?' …':''}</div>`:'')+
+    (()=>{const cs=sysHits(q,its).slice(0,5);return cs.length?`<div class="its">أصناف تانية في السيستم لسه متجردتش:</div>`+sysRows(cs):''})()+
     `<div class="acts"><button class="btn ghost" type="button" id="speak">اسمع الرد</button><button class="btn ghost" type="button" id="ansShow">افتح في القايمة</button></div>`;
   $('speak').onclick=()=>{try{if(listening&&dict){dict.stop().catch(()=>{});setMic(false)}const u=new SpeechSynthesisUtterance(lastAnswer.replace(/,/g,''));u.lang='ar-EG';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){toast('الصوت مش متاح هنا')}};
   $('ansShow').onclick=()=>{its.forEach(a=>gOpen.add(a.k));$('gq').value=its.length===1?its[0].name:'';renderGroup();$('gList').scrollIntoView({behavior:'smooth'})}}

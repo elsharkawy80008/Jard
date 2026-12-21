@@ -81,6 +81,8 @@ service cloud.firestore {
             && canStore(resource.data.from) && (resource.data.status == 'sent' || canStore(resource.data.to)));
       allow delete: if canDel() && canStore(resource.data.from) && canStore(resource.data.to);
     }
+    // الباركود: ربط كل كود باسم الصنف
+    match /barcodes/{c} { allow read, write: if approved(); }
     match /team/{uid} {
       allow read: if approved();
       allow write: if approved() && (me(uid) || owner());

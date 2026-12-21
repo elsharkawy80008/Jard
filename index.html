@@ -169,7 +169,7 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
 .card .heard{font-size:14px;color:var(--mut);margin:0 0 10px}
 .card .heard b{color:var(--ink)}
 .grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
-.grid .w3{grid-column:span 3}.grid .w2{grid-column:span 2}
+.grid .w3{grid-column:span 3}.grid .pair{display:grid;grid-template-columns:1fr 1fr;gap:inherit}.grid .pair label{min-height:0}.grid .w2{grid-column:span 2}
 @media(max-width:620px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.grid .w3{grid-column:1/-1}.grid .w2{grid-column:span 1}.grid label{font-size:12px;line-height:1.3;min-height:2.6em}}
 .grid label,.grid .lbl{font-size:13px;color:var(--mut);display:block}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -191,7 +191,7 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
     <div class="w3"><label for="cCat">الفئة</label><input id="cCat" autocomplete="off" list="catsDl"></div>
     <div class="w3"><label for="cColor">اللون</label><input id="cColor" autocomplete="off" list="colorsDl" placeholder="من غير لون"></div>
     <div class="w3"><span class="lbl" id="unitLbl">نوع العبوة</span><div class="seg" role="radiogroup" aria-labelledby="unitLbl" id="cUnit"><button type="button" role="radio" data-u="كرتونة">كرتونة</button><button type="button" role="radio" data-u="بالة">بالة</button><button type="button" role="radio" data-u="شكارة">شكارة</button></div></div>
-    <div class="w3"><label for="cCode">كود الصنف (باركود)</label><input id="cCode" autocomplete="off" dir="ltr" placeholder="—"></div>
+    <div class="w3 pair"><div><label for="cCode">رقم المنتج</label><input id="cCode" autocomplete="off" dir="ltr" inputmode="numeric" placeholder="—"></div><div><label for="cBc">الباركود</label><input id="cBc" autocomplete="off" dir="ltr" inputmode="numeric" placeholder="—"></div></div>
     <div class="w2"><label for="cPcs">عدد بالقطعة (فرط)</label><input id="cPcs" type="number" inputmode="numeric" min="0"></div>
     <div class="w2"><label for="cCtn" id="lCtn">عدد الكراتين</label><input id="cCtn" type="number" inputmode="numeric" min="0"></div>
     <div class="w2"><label for="cPer" id="lPer">الكرتونة فيها كام قطعة</label><input id="cPer" type="number" inputmode="numeric" min="0"></div>
@@ -543,7 +543,7 @@ function renderList(){
     const cp=arr.reduce((s,i)=>s+(+i.pcs||0),0),ct=arr.reduce((s,i)=>s+total(i),0);
     const cu=Object.keys(UNITS).map(u=>[u,arr.filter(i=>unitOf(i)===u).reduce((s,i)=>s+(+i.ctn||0),0)]).filter(x=>x[1]).map(([u,n])=>` · ${fmt(n)} ${unitName(u,n)}`).join('');
     return`<div class="cat"><header><h3>${esc(cat)}</h3><span>${fmt(arr.length)} صنف · فرط ${fmt(cp)}${cu} · الإجمالي <b class="num">${fmt(ct)}</b> قطعة</span></header>`+
-    vis.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})||(a.color||'').localeCompare(b.color||'','ar')).map(i=>`<button class="it" type="button" data-id="${esc(i.id)}"><span class="nm">${esc(i.name)}${i.color?`<span class="chip">${esc(i.color)}</span>`:''}${i.code?`<span class="chip" dir="ltr">${esc(i.code)}</span>`:''}</span><span class="q num">${[+i.pcs||!+i.ctn?fmt(i.pcs)+' قطعة':'',+i.ctn?`${fmt(i.ctn)} ${unitName(unitOf(i),i.ctn)} × ${fmt(i.per)}`:''].filter(Boolean).join(' + ')}</span><span class="t num">${fmt(total(i))}</span></button>`).join('')+`</div>`}).join('');
+    vis.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})||(a.color||'').localeCompare(b.color||'','ar')).map(i=>`<button class="it" type="button" data-id="${esc(i.id)}"><span class="nm">${esc(i.name)}${i.color?`<span class="chip">${esc(i.color)}</span>`:''}${i.code?`<span class="chip" dir="ltr">${esc(i.code)}</span>`:''}${i.bc?`<span class="chip" dir="ltr">▥ ${esc(i.bc)}</span>`:''}</span><span class="q num">${[+i.pcs||!+i.ctn?fmt(i.pcs)+' قطعة':'',+i.ctn?`${fmt(i.ctn)} ${unitName(unitOf(i),i.ctn)} × ${fmt(i.per)}`:''].filter(Boolean).join(' + ')}</span><span class="t num">${fmt(total(i))}</span></button>`).join('')+`</div>`}).join('');
   $('list').innerHTML=html||'<div class="empty">مفيش صنف بالاسم ده.</div>'}
 
 function showCard(){
@@ -553,7 +553,7 @@ function showCard(){
   const cIn=!linked&&codeIn(pending.name||'');
   const sg=cIn?[CAT.get(cIn)]:(!linked&&String(pending.name||'').trim())?catSearch(pending.name,5):[];
   $('cSug').innerHTML=sg.length?'<small>من دليل الأصناف (دوس على الصح):</small>'+sg.map(x=>`<button type="button" data-cc="${esc(x.code)}" aria-pressed="false">${esc(x.name)} <span dir="ltr" style="opacity:.7">${esc(x.code)}</span></button>`).join(''):(pending.code&&CAT.get(pending.code)?`<small>مربوط بالسيستم: كود ${esc(pending.code)} · ${esc(CAT.get(pending.code).cat)}</small>`:'');
-  for(const [id,k] of [['cName','name'],['cCat','cat'],['cColor','color'],['cCode','code'],['cPcs','pcs'],['cCtn','ctn'],['cPer','per']]){const e=$(id);if(document.activeElement!==e)e.value=pending[k]===0||pending[k]?pending[k]:''}
+  for(const [id,k] of [['cName','name'],['cCat','cat'],['cColor','color'],['cCode','code'],['cBc','bc'],['cPcs','pcs'],['cCtn','ctn'],['cPer','per']]){const e=$(id);if(document.activeElement!==e)e.value=pending[k]===0||pending[k]?pending[k]:''}
   showUnit();
   $('heard').innerHTML=pending.heard?`اتسمع: <b>«${esc(pending.heard)}»</b>${pending.fixed?' · اتصحّح لاسم موجود':''}`:(pending.mode==='edit'?'تعديل صنف<span id="byWho"></span>':'');
   if(pending.mode==='edit'&&pending.by){const tm=team.find(t=>t.id===pending.by);const put=n=>{const e=$('byWho');if(e)e.textContent=' · سجّله: '+(n||'حد من الفريق')};
@@ -577,9 +577,11 @@ function updTotal(){
   const pv={...pending},k=splitPcs(pv);
   const info=k?`هيتسجّل: ${fmt(pv.ctn)} ${packName(unitOf(pending),pv.ctn)}${pv.pcs?` و ${fmt(pv.pcs)} قطعة فرط`:''}.`:(pending.note||'');
   $('cWarn').textContent=w.join(' ');$('cNote').textContent=info}
-for(const [id,k] of [['cName','name'],['cCat','cat'],['cColor','color'],['cCode','code'],['cPcs','pcs'],['cCtn','ctn'],['cPer','per']])
-  $(id).addEventListener('input',e=>{if(!pending)return;const v=e.target.value;pending[k]=(k==='name'||k==='cat'||k==='color'||k==='code')?v:(v===''?0:+v);
+for(const [id,k] of [['cName','name'],['cCat','cat'],['cColor','color'],['cCode','code'],['cBc','bc'],['cPcs','pcs'],['cCtn','ctn'],['cPer','per']])
+  $(id).addEventListener('input',e=>{if(!pending)return;const v=e.target.value;pending[k]=(k==='name'||k==='cat'||k==='color'||k==='code'||k==='bc')?v:(v===''?0:+v);
     if(k==='cat')pending.catTouched=true;
+    if(k==='code'||k==='bc'){const t=v.trim(),bm=barcodes[t],c=k==='code'?CAT.get(t):(bm&&bm.sys&&CAT.get(bm.sys))||(CAT.has(t)?null:catByScan(t));
+      if(c&&(pending.name||'').trim()!==c.name){const keep=pending.bc;applyCat(pending,c);if(k==='bc')pending.bc=t;else pending.bc=keep||'';showCard();return}}
     if(k==='name'&&!pending.catTouched){pending.cat=existingCat(v)||catOf(v);$('cCat').value=pending.cat}
     updTotal()});
 
@@ -618,7 +620,7 @@ function catByScan(code){if(!code)return null;const c=String(code).trim();if(CAT
   if(/^\d{8,14}$/.test(c)){const hits=CATL.filter(x=>x.code.length>=6&&c.includes(x.code));if(hits.length===1)return hits[0]}
   return null}
 function codeIn(text){for(const m of digits(text).match(/\d{5,10}/g)||[])if(CAT.has(m))return m;return''}
-function applyCat(it,c){if(it.code&&it.code!==c.code&&!CAT.has(it.code))it.scanCode=it.code;it.name=c.name;it.code=c.code;it.cat=c.cat;it.catTouched=true;return it}
+function applyCat(it,c){if(it.code&&it.code!==c.code&&!CAT.has(it.code))it.bc=it.bc||it.code;it.name=c.name;it.code=c.code;it.cat=c.cat;it.catTouched=true;return it}
 
 function finish(p,heard){
   const it={name:String(p.name||'').trim(),color:String(p.color||'').trim(),unit:unitFrom(p.unit||'')||'كرتونة',pcs:+p.pcs||0,ctn:+p.ctn||0,per:+p.per||0,heard,mode:'new'};
@@ -699,15 +701,15 @@ async function savePending(silent){
   if(!pending)return;const p=pending;
   if(!String(p.name||'').trim()){toast('اكتب اسم الصنف الأول.');return}
   if(!db){toast('الحفظ مش متاح دلوقتي. اتأكد إنك مسجّل دخول.');return}
-  const data={by:me||'',code:String(p.code||'').trim(),name:p.name.trim(),color:String(p.color||'').trim(),unit:unitOf(p),cat:(p.cat||catOf(p.name)).trim(),pcs:+p.pcs||0,ctn:+p.ctn||0,per:+p.per||0,t:Date.now()};
+  const data={by:me||'',code:String(p.code||'').trim(),bc:String(p.bc||'').trim(),name:p.name.trim(),color:String(p.color||'').trim(),unit:unitOf(p),cat:(p.cat||catOf(p.name)).trim(),pcs:+p.pcs||0,ctn:+p.ctn||0,per:+p.per||0,t:Date.now()};
   splitPcs(data);
-  if(p.scanCode&&p.scanCode!==data.code)db.doc('barcodes/'+codeId(p.scanCode)).set({code:p.scanCode,sys:data.code,name:data.name,color:data.color,unit:data.unit,per:data.per,cat:data.cat,t:Date.now()}).catch(()=>{});
+  if(data.bc&&data.bc!==data.code)db.doc('barcodes/'+codeId(data.bc)).set({code:data.bc,sys:data.code,name:data.name,color:data.color,unit:data.unit,per:data.per,cat:data.cat,t:Date.now()}).catch(()=>{});
   if(data.code)db.doc('barcodes/'+codeId(data.code)).set({code:data.code,name:data.name,color:data.color,unit:data.unit,per:data.per,cat:data.cat,t:Date.now()}).catch(()=>{});
   try{
     if(p.mode==='edit'){await db.doc(curPath()+'/'+p.id).set(data);lastSaved=null;toast('اتعدّل: '+data.name)}
     else{
       const same=items.find(i=>norm(i.name)===norm(data.name)&&colorKey(i.color||'')===colorKey(data.color)&&unitOf(i)===data.unit&&((+i.per||0)===data.per||!data.ctn||!+i.ctn));
-      if(same){const prev={...same};const m={...data,pcs:(+same.pcs||0)+data.pcs,ctn:(+same.ctn||0)+data.ctn,per:data.per||+same.per||0,cat:same.cat||data.cat,code:data.code||same.code||''};splitPcs(m);
+      if(same){const prev={...same};const m={...data,pcs:(+same.pcs||0)+data.pcs,ctn:(+same.ctn||0)+data.ctn,per:data.per||+same.per||0,cat:same.cat||data.cat,code:data.code||same.code||'',bc:data.bc||same.bc||''};splitPcs(m);
         await db.doc(curPath()+'/'+same.id).set(m);lastSaved={id:same.id,prev};toast(`اتضاف على «${data.name}${data.color?' '+data.color:''}» — الإجمالي ${fmt(total(m))} قطعة`)}
       else{const id=uid();await db.doc(curPath()+'/'+id).set(data);lastSaved={id,prev:null};if(!silent)toast(`اتسجل «${data.name}» — ${fmt(total(data))} قطعة`)}}
     flashId=lastSaved?lastSaved.id:p.id;
@@ -1084,7 +1086,7 @@ function parseScan(t){t=digits(String(t||'')).trim();
   if(parts.length>1){const c=parts.find(x=>/^[A-Za-z0-9\-_.]{3,}$/.test(x))||'';return{code:c,name:parts.filter(x=>x!==c).join(' ')}}
   if(/^[A-Za-z0-9\-_.]{3,}$/.test(t))return{code:t,name:''};
   return{code:'',name:t}}
-function findByCode(code,list){if(!code)return null;return (list||items).find(i=>String(i.code||'')===code)||null}
+function findByCode(code,list){if(!code)return null;return (list||items).find(i=>String(i.code||'')===code||String(i.bc||'')===code)||null}
 async function loadScanLib(){if(window.Html5Qrcode)return;
   for(const u of ['https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js','https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js']){
     try{await new Promise((r,j)=>{const s=document.createElement('script');s.src=u;s.onload=r;s.onerror=j;document.head.appendChild(s)});if(window.Html5Qrcode)return}catch(e){}}
@@ -1104,7 +1106,7 @@ $('scanBtn').onclick=()=>openScan(txt=>{
   const sc=parseScan(txt);const bm=sc.code&&barcodes[sc.code];const k=findByCode(sc.code)||(bm&&bm.sys&&(findByCode(bm.sys)||CAT.get(bm.sys)))||bm||catByScan(sc.code)||null;
   const name=(k&&k.name)||sc.name||'';
   if(pending&&pending.mode==='new'&&(+pending.pcs||+pending.ctn)&&String(pending.name).trim())queue.unshift(pending);
-  pending={name,color:(k&&k.color)||'',unit:k?unitOf(k):'كرتونة',per:+(k&&k.per)||0,cat:(k&&k.cat)||(name?existingCat(name)||catOf(name):''),code:(k&&k.sys)||(k&&k.code&&CAT.has(k.code)?k.code:'')||sc.code,scanCode:sc.code,pcs:0,ctn:0,heard:'باركود: '+(sc.code||txt),mode:'new',catTouched:!!(k&&k.cat)};
+  pending={name,color:(k&&k.color)||'',unit:k?unitOf(k):'كرتونة',per:+(k&&k.per)||0,cat:(k&&k.cat)||(name?existingCat(name)||catOf(name):''),code:CAT.has(sc.code)?sc.code:((k&&k.sys)||(k&&k.code&&k.code!==sc.code?k.code:'')||(k&&CAT.has(k.code)?k.code:'')||''),bc:CAT.has(sc.code)?((k&&k.bc)||''):sc.code,pcs:0,ctn:0,heard:'باركود: '+(sc.code||txt),mode:'new',catTouched:!!(k&&k.cat)};
   if(name&&!pending.per){const su=findSameUnit(pending);if(su)pending.per=+su.per}
   showCard();
   toast(name?`«${name}» — قول أو اكتب العدد`:`الكود ${sc.code||txt} مش في دليل الأصناف — اكتب جزء من اسم الصنف واختاره من الاقتراحات، وهيتربط بالكود ده`);
@@ -1127,8 +1129,8 @@ $('xls').onclick=async()=>{
   try{await loadXLSX()}catch(e){toast('مقدرتش أجهّز ملف Excel.');return}
   const {c,sorted}=rowsForExport();
   const A=[['مجموعة الشرقاوي — جرد المخازن'],['المخزن',c.store||''],['أمين المخزن',c.keeper||''],['تاريخ الجرد',c.date||''],[],
-    ['م','الفئة','الصنف','اللون','الكود','عدد بالقطعة (فرط)','نوع العبوة','عدد العبوات','قطع في العبوة','إجمالي القطع']];
-  sorted.forEach((i,n)=>A.push([n+1,i.cat||catOf(i.name),i.name,i.color||'',i.code||'',+i.pcs||0,+i.ctn?unitOf(i):'',+i.ctn||0,+i.ctn?(+i.per||0):'',total(i)]));
+    ['م','الفئة','الصنف','اللون','رقم المنتج','الباركود','عدد بالقطعة (فرط)','نوع العبوة','عدد العبوات','قطع في العبوة','إجمالي القطع']];
+  sorted.forEach((i,n)=>A.push([n+1,i.cat||catOf(i.name),i.name,i.color||'',i.code||'',i.bc||'',+i.pcs||0,+i.ctn?unitOf(i):'',+i.ctn||0,+i.ctn?(+i.per||0):'',total(i)]));
   const sumU=u=>items.filter(i=>unitOf(i)===u).reduce((s,i)=>s+(+i.ctn||0),0);
   A.push([],['','','الإجمالي','',items.reduce((s,i)=>s+(+i.pcs||0),0),'','','',items.reduce((s,i)=>s+total(i),0)],
     ['','','كراتين','',sumU('كرتونة')],['','','بالات','',sumU('بالة')],['','','شكاير','',sumU('شكارة')]);

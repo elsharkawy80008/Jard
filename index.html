@@ -549,7 +549,8 @@ function renderList(){
 function showCard(){
   const c=$('card');if(!pending){c.hidden=true;$('queue').textContent='';return}
   c.hidden=false;
-  const sg=(!pending.code&&String(pending.name||'').trim())?catSearch(pending.name,4):[];
+  const linked=pending.code&&CAT.has(pending.code);
+  const sg=(!linked&&String(pending.name||'').trim())?catSearch(pending.name,5):[];
   $('cSug').innerHTML=sg.length?'<small>من دليل الأصناف (دوس على الصح):</small>'+sg.map(x=>`<button type="button" data-cc="${esc(x.code)}" aria-pressed="false">${esc(x.name)} <span dir="ltr" style="opacity:.7">${esc(x.code)}</span></button>`).join(''):(pending.code&&CAT.get(pending.code)?`<small>مربوط بالسيستم: كود ${esc(pending.code)} · ${esc(CAT.get(pending.code).cat)}</small>`:'');
   for(const [id,k] of [['cName','name'],['cCat','cat'],['cColor','color'],['cCode','code'],['cPcs','pcs'],['cCtn','ctn'],['cPer','per']]){const e=$(id);if(document.activeElement!==e)e.value=pending[k]===0||pending[k]?pending[k]:''}
   showUnit();
@@ -599,19 +600,24 @@ function existingCat(name){const s=findSame(name);if(s&&s.cat)return s.cat;
 /* ---------- item catalog from the company system (code, name, group) ---------- */
 const CAT=new Map();let CATL=[];
 const ctoks=t=>norm(String(t).replace(/^\S{1,2}\s*-\s*/,'')).replace(/[*\-]/g,' ').split(' ').filter(Boolean).map(stem);
-function setCatalog(rows){CAT.clear();CATL=[];for(const [code,name,cat] of rows){const o={code:String(code),name,cat};CAT.set(o.code,o);CATL.push({...o,T:ctoks(name)})}}
-function catSearch(q,n){const qt=ctoks(q);if(!qt.length||!CATL.length)return[];const word=qt.filter(t=>!/^\d+$/.test(t));if(!word.length)return[];
-  const need=Math.max(1,Math.ceil(qt.length*0.6)),res=[];
-  for(const c of CATL){let sc=0,ws=0;for(const t of qt){if(c.T.some(x=>x===t||(t.length>2&&x.length>2&&(x.startsWith(t)||t.startsWith(x))))){sc++;if(!/^\d+$/.test(t))ws++}}
-    if(sc>=need&&ws)res.push([sc*10-Math.abs(c.T.length-qt.length),c])}
-  return res.sort((a,b)=>b[0]-a[0]).slice(0,n||3).map(x=>x[1])}
+function setCatalog(rows){CAT.clear();CATL=[];for(const [code,name,cat] of rows){const o={code:String(code),name,cat};CAT.set(o.code,o);CATL.push({...o,T:ctoks(name),G:ctoks(cat||'')})}}
+const STOPW=new Set(['كيلو','ك','كجم','قطعه','قطع','حته','لون','مقاس','عدد','سم','متر','و']);
+function catSearch(q,n){if(!CATL.length)return[];
+  const qt=ctoks(q).filter(t=>t&&!STOPW.has(t));const word=qt.filter(t=>!/^\d+$/.test(t));if(!word.length)return[];
+  const hit=(L,t)=>L.some(x=>x===t||(t.length>2&&x.length>2&&(x.startsWith(t)||t.startsWith(x)))||(t.length>3&&x.length>3&&lev(x,t)<=1));
+  const need=Math.max(1,Math.ceil(word.length*0.5)),res=[];
+  for(const c of CATL){let nameHits=0,grpHits=0,num=0;
+    for(const t of qt){if(/^\d+$/.test(t)){if(c.T.some(x=>x.includes(t)))num++;continue}
+      if(hit(c.T,t))nameHits++;else if(hit(c.G,t))grpHits++}
+    if(nameHits+grpHits>=need&&nameHits)res.push([nameHits*20+grpHits*8+num*5-Math.abs(c.T.length-word.length),c])}
+  return res.sort((a,b)=>b[0]-a[0]).slice(0,n||4).map(x=>x[1])}
 /* a scanned code that isn't a system code: try the system code with leading zeros dropped, or inside the barcode */
 function catByScan(code){if(!code)return null;const c=String(code).trim();if(CAT.has(c))return CAT.get(c);
   const z=c.replace(/^0+/,'');if(CAT.has(z))return CAT.get(z);
   if(/^\d{8,14}$/.test(c)){const hits=CATL.filter(x=>x.code.length>=6&&c.includes(x.code));if(hits.length===1)return hits[0]}
   return null}
 function codeIn(text){for(const m of digits(text).match(/\d{5,10}/g)||[])if(CAT.has(m))return m;return''}
-function applyCat(it,c){it.name=c.name;it.code=c.code;it.cat=c.cat;it.catTouched=true;return it}
+function applyCat(it,c){if(it.code&&it.code!==c.code&&!CAT.has(it.code))it.scanCode=it.code;it.name=c.name;it.code=c.code;it.cat=c.cat;it.catTouched=true;return it}
 
 function finish(p,heard){
   const it={name:String(p.name||'').trim(),color:String(p.color||'').trim(),unit:unitFrom(p.unit||'')||'كرتونة',pcs:+p.pcs||0,ctn:+p.ctn||0,per:+p.per||0,heard,mode:'new'};
@@ -694,6 +700,7 @@ async function savePending(silent){
   if(!db){toast('الحفظ مش متاح دلوقتي. اتأكد إنك مسجّل دخول.');return}
   const data={by:me||'',code:String(p.code||'').trim(),name:p.name.trim(),color:String(p.color||'').trim(),unit:unitOf(p),cat:(p.cat||catOf(p.name)).trim(),pcs:+p.pcs||0,ctn:+p.ctn||0,per:+p.per||0,t:Date.now()};
   splitPcs(data);
+  if(p.scanCode&&p.scanCode!==data.code)db.doc('barcodes/'+codeId(p.scanCode)).set({code:p.scanCode,sys:data.code,name:data.name,color:data.color,unit:data.unit,per:data.per,cat:data.cat,t:Date.now()}).catch(()=>{});
   if(data.code)db.doc('barcodes/'+codeId(data.code)).set({code:data.code,name:data.name,color:data.color,unit:data.unit,per:data.per,cat:data.cat,t:Date.now()}).catch(()=>{});
   try{
     if(p.mode==='edit'){await db.doc(curPath()+'/'+p.id).set(data);lastSaved=null;toast('اتعدّل: '+data.name)}
@@ -709,6 +716,7 @@ let flashId=null;
 function cancelPending(){pending=queue.shift()||null;showCard();toast('اتلغى')}
 $('cSave').onclick=()=>savePending();
 $('cCancel').onclick=()=>{if(pending&&pending.mode==='edit'){pending=queue.shift()||null;showCard()}else cancelPending()};
+$('cName').addEventListener('input',()=>{clearTimeout(showCard.sg);showCard.sg=setTimeout(()=>{if(pending)showCard()},450)});
 $('cSug').addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(!b||!pending)return;const c=CAT.get(b.dataset.cc);if(!c)return;
   applyCat(pending,c);const su=items.find(i=>i.code===c.code);if(su&&!pending.per&&+su.per){pending.per=+su.per;pending.unit=unitOf(su)}showCard()});
 $('cDel').onclick=async()=>{if(!pending||pending.mode!=='edit')return;
@@ -816,7 +824,7 @@ function localMatch(q,ag){
 async function ask(q){
   q=String(q||'').trim();if(!q)return;const box=$('ans');box.hidden=false;
   const ag=aggregate();
-  if(!ag.length){box.innerHTML='<div class="h"><b>لسه مفيش أصناف متسجلة في أي مخزن.</b></div>';return}
+  if(!ag.length){showAnswer(q,{items:[],label:''});return}
   box.innerHTML='<div class="h"><b>بدوّر…</b></div>';
   let found=null;
   if(sample){try{
@@ -832,7 +840,9 @@ async function ask(q){
 let lastAnswer='';
 function showAnswer(q,{items:its,label}){
   const box=$('ans');
-  if(!its.length){lastAnswer='مش لاقي صنف بالاسم ده في أي مخزن.';box.innerHTML=`<div class="h"><b>${esc(lastAnswer)}</b></div><div class="its">جرّب تقول جزء من الاسم، زي «بطانية» أو «مخدة».</div>`;return}
+  if(!its.length){const cs=catSearch(q,8),cq=codeIn(q);if(cq)cs.unshift(CAT.get(cq));
+    if(cs.length){lastAnswer='الصنف ده لسه متجردش في أي مخزن.';box.innerHTML=`<div class="h"><b>لسه متجردش في أي مخزن</b><span class="big num">0 <small>قطعة</small></span></div><div class="its">موجود في دليل السيستم:</div>`+cs.map(c=>`<div class="r"><span><b>${esc(c.name)}</b></span><span class="v num" dir="ltr">${esc(c.code)}</span><span class="q">${esc(c.cat)}</span></div>`).join('');return}
+    lastAnswer='مش لاقي صنف بالاسم ده.';box.innerHTML=`<div class="h"><b>${esc(lastAnswer)}</b></div><div class="its">جرّب تقول جزء من الاسم أو الكود، زي «العلياء» أو «مورا».</div>`;return}
   const ss=allStores();const tot=sumBy(its,a=>a.total);
   const title=its.length===1?its[0].name+(its[0].color?' '+its[0].color:''):(label||its[0].cat);
   const per=ss.map(st=>{const rows=its.flatMap(a=>a.by[st]||[]);return[st,rows,sumBy(rows,total)]}).filter(x=>x[2]||x[1].length);
@@ -1090,10 +1100,10 @@ $('scanOk').onclick=()=>{const v=$('scanType').value.trim();if(v)doneScan(v)};
 $('scanType').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('scanOk').click()}});
 /* store screen: open a card for the scanned item */
 $('scanBtn').onclick=()=>openScan(txt=>{
-  const sc=parseScan(txt);const k=findByCode(sc.code)||(sc.code&&barcodes[sc.code])||catByScan(sc.code)||null;
+  const sc=parseScan(txt);const bm=sc.code&&barcodes[sc.code];const k=findByCode(sc.code)||(bm&&bm.sys&&(findByCode(bm.sys)||CAT.get(bm.sys)))||bm||catByScan(sc.code)||null;
   const name=(k&&k.name)||sc.name||'';
   if(pending&&pending.mode==='new'&&(+pending.pcs||+pending.ctn)&&String(pending.name).trim())queue.unshift(pending);
-  pending={name,color:(k&&k.color)||'',unit:k?unitOf(k):'كرتونة',per:+(k&&k.per)||0,cat:(k&&k.cat)||(name?existingCat(name)||catOf(name):''),code:sc.code,pcs:0,ctn:0,heard:'باركود: '+(sc.code||txt),mode:'new',catTouched:!!(k&&k.cat)};
+  pending={name,color:(k&&k.color)||'',unit:k?unitOf(k):'كرتونة',per:+(k&&k.per)||0,cat:(k&&k.cat)||(name?existingCat(name)||catOf(name):''),code:(k&&k.sys)||(k&&k.code&&CAT.has(k.code)?k.code:'')||sc.code,scanCode:sc.code,pcs:0,ctn:0,heard:'باركود: '+(sc.code||txt),mode:'new',catTouched:!!(k&&k.cat)};
   if(name&&!pending.per){const su=findSameUnit(pending);if(su)pending.per=+su.per}
   showCard();
   toast(name?`«${name}» — قول أو اكتب العدد`:`الكود ${sc.code||txt} مش في دليل الأصناف — اكتب جزء من اسم الصنف واختاره من الاقتراحات، وهيتربط بالكود ده`);

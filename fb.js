@@ -2,7 +2,7 @@
 // (db, user, dictation, downloads) on top of Firebase Auth + Firestore + the browser.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, setDoc, deleteDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, setDoc, deleteDoc, onSnapshot, writeBatch, query, where } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { firebaseConfig, OWNER_EMAILS } from "./config.js";
 
 const app = initializeApp(firebaseConfig);
@@ -28,12 +28,19 @@ const db = {
       onSnapshot: (cb, err) => onSnapshot(r, { includeMetadataChanges: true }, s => cb(wrapDoc(s)), e => err && err(e)),
     };
   },
-  collection: path => {
-    const r = collection(fs, path);
+  collection: (path, w) => {
+    const c = collection(fs, path);
+    const r = w ? query(c, where(w[0], w[1], w[2])) : c;
     return {
       get: async () => wrapCol(await getDocs(r)),
       onSnapshot: (cb, err) => onSnapshot(r, { includeMetadataChanges: true }, s => cb(wrapCol(s)), e => err && err(e)),
     };
+  },
+  /* several saves that must happen together (all or nothing): [{path, data}] or [{path, del:true}] */
+  batch: ops => {
+    const b = writeBatch(fs);
+    for (const o of ops) { const r = doc(fs, o.path); if (o.del) b.delete(r); else b.set(r, JSON.parse(JSON.stringify(o.data))); }
+    return quick(b.commit());
   },
 };
 

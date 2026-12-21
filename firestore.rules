@@ -9,11 +9,18 @@ service cloud.firestore {
         && request.auth.token.email.lower() in ['midoelsharkawy87@gmail.com'];
     }
     function me(uid) { return signed() && request.auth.uid == uid; }
+    function myDoc() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
     function approved() {
       return owner() || (signed()
         && exists(/databases/$(db)/documents/users/$(request.auth.uid))
-        && get(/databases/$(db)/documents/users/$(request.auth.uid)).data.status == 'ok');
+        && myDoc().status == 'ok');
     }
+    // المخازن المسموحة لكل شخص: لو مفيش قايمة يبقى كل المخازن
+    function canStore(st) {
+      return owner() || (approved()
+        && (!('stores' in myDoc()) || myDoc().stores.size() == 0 || st in myDoc().stores));
+    }
+    function countStore(cid) { return get(/databases/$(db)/documents/counts/$(cid)).data.store; }
     function codeOk(uid) {
       let c = request.resource.data.code;
       return c is string && c.size() == 6
@@ -26,7 +33,7 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() < 80;
     }
 
-    // طلبات الدخول والمسموحلهم
+    // طلبات الدخول والمسموحلهم (صاحب التطبيق بس يحدد المخازن)
     match /users/{uid} {
       allow get: if owner() || me(uid);
       allow list: if owner();
@@ -36,17 +43,30 @@ service cloud.firestore {
         && (request.resource.data.status == 'pending' || (request.resource.data.status == 'ok' && codeOk(uid))));
       allow delete: if owner();
     }
-    // الأرقام السرية: صاحب التطبيق بس يشوفها
     match /codes/{c} { allow read, write: if owner(); }
     match /used/{c} {
       allow read, delete: if owner();
       allow create: if signed() && request.resource.data.uid == request.auth.uid
         && getAfter(/databases/$(db)/documents/users/$(request.auth.uid)).data.code == c;
     }
-    // بيانات الجرد: للمسموحلهم بس
+    // الجرد: كل واحد على المخازن المسموحله بس
     match /counts/{cid} {
-      allow read, write: if approved();
-      match /items/{iid} { allow read, write: if approved(); }
+      allow read: if canStore(resource.data.store);
+      allow create: if canStore(request.resource.data.store);
+      allow update: if canStore(resource.data.store) && canStore(request.resource.data.store);
+      match /items/{iid} {
+        allow read: if canStore(countStore(cid));
+        allow write: if canStore(getAfter(/databases/$(db)/documents/counts/$(cid)).data.store);
+      }
+    }
+    // أذون التحويل: اللي بيبعت لازم يكون له المخزن المحوّل منه، واللي بيستلم لازم يكون له المخزن المحوّل ليه
+    match /transfers/{tid} {
+      allow read: if canStore(resource.data.from) || canStore(resource.data.to);
+      allow create: if canStore(request.resource.data.from)
+        && (request.resource.data.status == 'sent' || (request.resource.data.status == 'received' && canStore(request.resource.data.to)));
+      allow update: if owner()
+        || (resource.data.status == 'sent' && request.resource.data.status == 'received' && canStore(resource.data.to))
+        || (resource.data.status == 'sent' && request.resource.data.status == 'cancelled' && canStore(resource.data.from));
     }
     match /team/{uid} {
       allow read: if approved();

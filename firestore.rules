@@ -85,5 +85,8 @@ service cloud.firestore {
       allow write: if approved() && (me(uid) || owner());
     }
     match /meta/{m} { allow read: if approved(); allow write: if owner(); }
+    // فودافون كاش: لصاحب التطبيق بس
+    match /vc_days/{d} { allow read, write: if owner(); }
+    match /vc_settings/{s} { allow read, write: if owner(); }
   }
 }

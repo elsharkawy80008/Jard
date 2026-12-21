@@ -309,11 +309,18 @@ tfoot td{font-weight:700;background:var(--steel)}
     <p class="help">ينفع ملف <b>attlog.dat</b> اللي بتنزّله من الجهاز على فلاشة (USB ← Download ← Attendance)، أو ملف Excel/CSV لتقرير الحركات من برنامج ZKTeco على الكمبيوتر. البرنامج بيعتبر أول بصمة في اليوم هي الحضور وآخر بصمة هي الانصراف، والتواريخ المكتوبة يوم/شهر/سنة.</p>
     <div id="importResult"></div>
   </div>
-  <div class="panel">
-    <h3>الطريقة 2: Claude يسحبها لك من الجهاز</h3>
-    <p style="margin:0 0 10px">لو Claude مربوط بالكمبيوتر اللي على نفس شبكة جهاز البصمة: افتح محادثة جديدة في تطبيق Claude من الكمبيوتر وابعت الرسالة دي، وهو هيسحب البصمات ويحطها في الصفحة.</p>
-    <pre id="claudePrompt" style="background:var(--steel);padding:12px;border-radius:6px;white-space:pre-wrap;margin:0"></pre>
-    <div class="tools" style="margin-top:10px"><button class="btn ghost" id="copyPrompt">نسخ الرسالة</button></div>
+  <div class="panel" id="bridgePanel">
+    <h3>الربط الأوتوماتيك مع الجهاز</h3>
+    <div id="bridgeStat" class="mut">لسه برنامج الربط ماتشغّلش على كمبيوتر الشركة.</div>
+    <div id="devUsers" style="margin-top:10px"></div>
+    <details style="margin-top:10px"><summary><b>إزاي أشغّل الربط؟</b></summary>
+    <ol style="margin:8px 0 0;padding-inline-start:20px;line-height:1.9">
+      <li>على كمبيوتر في الشركة متوصل بنفس الراوتر اللي عليه الجهاز، نزّل <a href="bridge.zip" download>برنامج الربط (bridge.zip)</a> وفك ضغطه في <span dir="ltr">C:\ZKBridge</span>.</li>
+      <li>سطّب <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">Python</a> وعلّم على «Add python.exe to PATH».</li>
+      <li>من <a href="https://console.firebase.google.com/project/jard-elsharkawy-b494b/settings/serviceaccounts/adminsdk" target="_blank" rel="noopener">إعدادات Firebase ← Service accounts</a> دوس «Generate new private key»، وسمّي الملف <b dir="ltr">firebase-key.json</b> وحطه في نفس الفولدر. الملف ده سري، متبعتهوش لحد.</li>
+      <li>دبل كليك على <b>setup.bat</b> مرة واحدة، وبعدين <b>run.bat</b> وسيبه شغال (والأحسن تحطه في Startup، التفاصيل في ملف اقرأني).</li>
+    </ol></details>
+    <p class="help">البرنامج بيسحب البصمات كل 5 دقايق، والصفحة دي بتحسب الحضور منها لوحدها أول ما تتفتح. الأيام اللي عدّلتها بإيدك مش بتتغير.</p>
   </div>
   <div class="panel"><h3>أكواد على الجهاز مش مربوطة بموظف</h3><div id="unknownCodes" class="mut">مفيش.</div></div>
 </section>
@@ -582,12 +589,33 @@ $('#holForm').onsubmit=async ev=>{ev.preventDefault();let a=$('#hf-from').value,
 $('#holRows').onclick=async e=>{const b=e.target.closest('[data-hd]');if(!b)return;try{await del('holidays/'+b.dataset.hd);delete S.hol[b.dataset.hd];rHol()}catch(err){toast(err.message,true)}};
 
 /* ---------- device & import ---------- */
-function rDev(){const C=S.cfg;if(document.activeElement?.closest('#devForm')==null){$('#dv-ip').value=C.ip||'';$('#dv-port').value=C.port||'4370';$('#dv-key').value=C.key||'0'}
-  $('#claudePrompt').textContent=`اسحب البصمات من جهاز البصمة ZKTeco اللي على الـ IP ${C.ip||'(اكتب الـ IP)'} بورت ${C.port||4370}${num(C.key)?` (Comm Key ${C.key})`:''} عن طريق جهاز الكمبيوتر بتاعي، وحطها في صفحة "${C.company||'شؤون العاملين'}" — صفحة شؤون العاملين اللي عملتهالي على Claude.`;
+function rDev(){const C=S.cfg;rBridge();if(document.activeElement?.closest('#devForm')==null){$('#dv-ip').value=C.ip||'';$('#dv-port').value=C.port||'4370';$('#dv-key').value=C.key||'0'}
   const codes=new Set(Object.values(S.emps).map(e=>String(e.code||'')));const un=(S.cfg.unknown||[]).filter(c=>!codes.has(String(c)));
   $('#unknownCodes').innerHTML=un.length?`الأكواد دي جت في البصمات ومش متسجلة لأي موظف: <b>${un.map(esc).join('، ')}</b>. ضيف موظف بالكود ده وبعدين ارفع الملف تاني.`:'مفيش.'}
 $('#devForm').onsubmit=async ev=>{ev.preventDefault();await saveCfg({ip:$('#dv-ip').value.trim(),port:$('#dv-port').value.trim()||'4370',key:$('#dv-key').value.trim()||'0'});rDev()};
-$('#copyPrompt').onclick=async()=>{try{await navigator.clipboard.writeText($('#claudePrompt').textContent);toast('اتنسخت — الصقها في محادثة Claude على الكمبيوتر')}catch{toast('النسخ مش متاح — علّم على النص وانسخه بإيدك',true)}};
+/* ---------- automatic link: punches uploaded by the bridge on the company PC ---------- */
+S.dev=null;S.punches={};
+const agoTxt=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'دلوقتي':m<60?`من ${m} دقيقة`:m<1440?`من ${Math.round(m/60)} ساعة`:new Date(t).toLocaleString('ar-EG')};
+function rBridge(){const d=S.dev,box=$('#bridgeStat');if(!box)return;
+  if(!d){box.innerHTML='لسه برنامج الربط ماتشغّلش على كمبيوتر الشركة.';$('#devUsers').innerHTML='';return}
+  const stale=Date.now()-d.t>20*6e4;
+  box.innerHTML=d.ok?`<span class="tag ${stale?'t-red':'t-ok'}">${stale?'متوقف':'شغال'}</span> آخر سحب <b>${agoTxt(d.t)}</b>${d.model?` · الجهاز ${esc(d.model)}`:''}${d.pc?` · من كمبيوتر ${esc(d.pc)}`:''} · ${num(d.punches)} بصمة في ${num(d.days)} يوم${stale?'<br><span class="t-red">بقاله أكتر من 20 دقيقة ماسحبش. اتأكد إن كمبيوتر الشركة شغال وبرنامج الربط مفتوح.</span>':''}`
+    :`<span class="tag t-red">مش واصل للجهاز</span> ${agoTxt(d.t)}: ${esc(d.err||'')}<br>اتأكد إن الجهاز شغال ومتوصل بالشبكة، وإن الـ IP في config.ini صح.`;
+  const codes=new Set(Object.values(S.emps).map(e=>String(e.code||'').trim())),nu=(d.users||[]).filter(u=>u.uid&&!codes.has(String(u.uid)));
+  $('#devUsers').innerHTML=nu.length?`<p style="margin:0 0 6px">على الجهاز <b>${nu.length}</b> شخص مش متسجلين كموظفين: ${nu.slice(0,12).map(u=>esc(u.name||('كود '+u.uid))).join('، ')}${nu.length>12?' …':''}</p><button class="btn ghost" type="button" id="devImport">ضيفهم كموظفين (بالاسم والكود)</button>`:''}
+document.addEventListener('click',async e=>{if(e.target.id!=='devImport')return;const d=S.dev;if(!d)return;
+  const codes=new Set(Object.values(S.emps).map(x=>String(x.code||'').trim())),nu=(d.users||[]).filter(u=>u.uid&&!codes.has(String(u.uid)));
+  if(!await ask(`يضيف ${nu.length} موظف بالاسم والكود اللي على الجهاز؟ بعدها كمّل مرتب ومواعيد كل واحد من صفحة الموظفين.`))return;
+  for(const u of nu){const id=uid();const emp={id,name:u.name||('موظف '+u.uid),code:String(u.uid),job:'',phone:'',hire:'',salary:0,allow:0,fixed:0,start:'09:00',end:'17:00',off:[5],active:true};S.emps[id]=emp;await put('employees/'+id,emp)}
+  toast(`اتضاف ${nu.length} موظف`);S.cfg.lastPunchT=0;autoApply();render()});
+let applying=false;
+async function autoApply(){if(applying||!S.ready||!Object.keys(S.emps).length)return;
+  const since=num(S.cfg.lastPunchT,0),docs=Object.values(S.punches).filter(d=>num(d.t)>since);if(!docs.length)return;
+  applying=true;try{const list=[];for(const d of docs)for(const r of d.rows||[]){const[u,ts]=String(r).split('\t');if(u&&ts)list.push({uid:u.trim(),ts:ts.trim()})}
+    const r=await applyPunches(list);const maxT=Math.max(...docs.map(d=>num(d.t)));
+    await saveCfg({lastPunchT:maxT,lastImport:new Date().toLocaleString('ar-EG')+' (أوتوماتيك)',unknown:[...new Set([...(S.cfg.unknown||[]),...r.unknown])]},true);
+    if(r.updated)toast(`اتحدّث ${r.updated} يوم حضور من جهاز البصمة`);render()}
+  catch(err){console.warn(err)}finally{applying=false}}
 
 const RX_ISO=/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})[ T]+(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM|ص|م)?/i;
 const RX_DMY=/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})[ T]+(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM|ص|م)?/i;
@@ -663,6 +691,10 @@ timer=setTimeout(()=>{if(!S.ready)setSync('err','مش قادر يوصل للبي
   db.doc('hr_config/main').onSnapshot(s=>{S.cfg={...DEF,...(s.exists?s.data():{})};mark('cfg')},fail);
   const sub=(col,key,fn)=>db.collection('hr_'+col).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=fn?fn(d.id,d.data()):d.data());S[key]=o;mark(col)},fail);
   sub('employees','emps',(id,d)=>({...d,id}));sub('att','att');sub('adj','adj');sub('holidays','hol');sub('loans','loans');
+  db.doc('hr_device/status').onSnapshot(s=>{S.dev=s.exists?s.data():null;if(location.hash==='#device')rBridge()},()=>{});
+  const since=new Date(Date.now()-60*864e5).toISOString().slice(0,10);
+  db.collection('hr_punches',['date','>',since]).onSnapshot(s=>{S.punches={};s.docs.forEach(d=>S.punches[d.id]=d.data());autoApply()},()=>{});
+  const iv=setInterval(()=>{if(S.ready){clearInterval(iv);autoApply()}},500);
 }}
 }
 </script>

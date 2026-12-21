@@ -116,5 +116,8 @@ service cloud.firestore {
     match /hr_adj/{d} { allow read, write: if owner(); }
     match /hr_holidays/{d} { allow read, write: if owner(); }
     match /hr_loans/{d} { allow read, write: if owner(); }
+    // البصمات اللي برنامج الربط بيرفعها من كمبيوتر الشركة
+    match /hr_punches/{d} { allow read, write: if owner(); }
+    match /hr_device/{d} { allow read, write: if owner(); }
   }
 }

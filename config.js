@@ -8,4 +8,4 @@ export const firebaseConfig = {
   appId: "1:154090767933:web:85873e8d89b96ac2d14c54",
 };
 // إيميل صاحب التطبيق (الوحيد اللي يوافق على الناس). لازم يبقى هو نفسه المكتوب في firestore.rules
-export const midoelsharkawy87@gmail.comS = ["OWNER_EMAIL"];
+export const OWNER_EMAILS = ["midoelsharkawy87@gmail.com"];

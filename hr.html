@@ -219,6 +219,7 @@ tfoot td{font-weight:700;background:var(--steel)}
         <div><label for="ef-code">كود البصمة (رقم الموظف على الجهاز)</label><input id="ef-code" inputmode="numeric"></div>
         <div><label for="ef-job">الوظيفة</label><input id="ef-job"></div>
         <div><label for="ef-phone">التليفون</label><input id="ef-phone" inputmode="tel"></div>
+        <div><label for="ef-email">إيميل جوجل (لبصمة الموبايل)</label><input id="ef-email" type="email" dir="ltr" placeholder="name@gmail.com"></div>
         <div><label for="ef-hire">تاريخ التعيين</label><input id="ef-hire" type="date"></div>
         <div><label for="ef-salary">المرتب الأساسي الشهري</label><input id="ef-salary" type="number" step="0.01" inputmode="decimal"></div>
         <div><label for="ef-allow">بدلات ثابتة شهرياً</label><input id="ef-allow" type="number" step="0.01" inputmode="decimal"></div>
@@ -349,6 +350,22 @@ tfoot td{font-weight:700;background:var(--steel)}
     <div class="tools"><input type="file" id="punchFile" accept=".dat,.txt,.csv,.xls,.xlsx" style="max-width:360px"><button class="btn" id="punchGo">قراءة وإضافة</button></div>
     <p class="help">ينفع ملف <b>attlog.dat</b> اللي بتنزّله من الجهاز على فلاشة (USB ← Download ← Attendance)، أو ملف Excel/CSV لتقرير الحركات من برنامج ZKTeco على الكمبيوتر. البرنامج بيعتبر أول بصمة في اليوم هي الحضور وآخر بصمة هي الانصراف، والتواريخ المكتوبة يوم/شهر/سنة.</p>
     <div id="importResult"></div>
+  </div>
+  <div class="panel" id="mpPanel">
+    <h3>بصمة الموبايل (من غير جهاز)</h3>
+    <p style="margin:0 0 8px">كل موظف يفتح اللينك ده على موبايله، ويدخل بحساب جوجل بتاعه، ويدوس «تسجيل حضور» وهو جوه الفرع. اكتب إيميله في صفحة الموظف الأول.</p>
+    <div class="tools"><code id="mpLink" dir="ltr" style="background:var(--steel);padding:6px 10px;border-radius:6px"></code><button class="btn ghost" type="button" id="mpCopy">نسخ اللينك</button></div>
+    <h3 style="margin-top:14px">أماكن البصمة المسموحة</h3>
+    <form id="siteForm"><div class="grid">
+      <div><label for="st-name">اسم المكان</label><input id="st-name" placeholder="الفرع الرئيسي"></div>
+      <div><label for="st-lat">خط العرض</label><input id="st-lat" dir="ltr" inputmode="decimal"></div>
+      <div><label for="st-lng">خط الطول</label><input id="st-lng" dir="ltr" inputmode="decimal"></div>
+      <div><label for="st-r">نصف القطر (متر)</label><input id="st-r" type="number" value="100" min="20" max="1000"></div>
+    </div><div class="tools" style="margin-top:10px"><button class="btn ghost" type="button" id="siteHere">📍 استخدم مكاني دلوقتي</button><button class="btn" type="submit">+ إضافة المكان</button></div></form>
+    <p class="help">أسهل طريقة: افتح الصفحة دي من موبايلك وإنت واقف جوه الفرع، ودوس «استخدم مكاني دلوقتي». 100 متر مناسبة لمحل أو مخزن.</p>
+    <div class="tw"><table class="stack"><thead><tr><th>المكان</th><th>الإحداثيات</th><th>النطاق</th><th></th><th></th></tr></thead><tbody id="siteRows"></tbody></table></div>
+    <h3 style="margin-top:14px">بصمات الموبايل النهارده</h3>
+    <div class="tw"><table class="stack"><thead><tr><th>الموظف</th><th>الوقت</th><th>المكان</th><th>البعد/الدقة</th></tr></thead><tbody id="mpRows"></tbody></table></div>
   </div>
   <div class="panel" id="bridgePanel">
     <h3>الربط الأوتوماتيك مع الجهاز</h3>
@@ -495,6 +512,28 @@ document.querySelectorAll('main>section').forEach(sec=>{const bar=sec.querySelec
   const b=document.createElement('button');b.type='button';b.className='btn ghost';b.innerHTML='🖨 طباعة';b.setAttribute('aria-label','طباعة الصفحة دي');b.onclick=()=>doPrint(sec);tools.appendChild(b)});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='p'){const sec=document.querySelector('main>section.on');if(sec){e.preventDefault();doPrint(sec)}}});
 
+/* ---------- mobile check-in: staff accounts, branch sites, phone punches ---------- */
+async function syncStaff(e,oldMail){try{
+  if(oldMail&&oldMail!==e.email)await db.doc('hr_staff/'+oldMail).delete();
+  if(e.email&&e.active!==false)await db.doc('hr_staff/'+e.email).set({emp:e.id,code:e.code||'',name:e.name,job:e.job||''});
+  else if(e.email)await db.doc('hr_staff/'+e.email).delete()}catch(err){toast('ربط حساب الموبايل فشل: '+err.message,true)}}
+S.sites={};S.mp={};
+function rSites(){const b=$('#siteRows');if(!b)return;const L=Object.entries(S.sites);
+  b.innerHTML=L.length?L.map(([id,x])=>`<tr><td><b>${esc(x.name)}</b></td><td class="n" dir="ltr">${(+x.lat).toFixed(5)}, ${(+x.lng).toFixed(5)}</td><td class="n">${num(x.r)} م</td><td><a class="lnk" href="https://maps.google.com/?q=${x.lat},${x.lng}" target="_blank" rel="noopener">الخريطة</a></td><td><button class="btn ghost" type="button" data-sdel="${esc(id)}">حذف</button></td></tr>`).join(''):'<tr><td colspan="5" class="mut">لسه مفيش أماكن. ضيف مكان الفرع عشان بصمة الموبايل تشتغل.</td></tr>';
+  const st=$('#mpLink');if(st)st.textContent=new URL('me.html',location.href).href}
+$('#siteHere').onclick=()=>{if(!navigator.geolocation){toast('الموقع مش متاح هنا',true);return}toast('بيحدد مكانك…');
+  navigator.geolocation.getCurrentPosition(g=>{$('#st-lat').value=g.coords.latitude.toFixed(6);$('#st-lng').value=g.coords.longitude.toFixed(6);toast(`تمام — الدقة ±${Math.round(g.coords.accuracy)} متر`)},()=>toast('مقدرتش أعرف المكان. اسمح بالموقع وجرّب تاني.',true),{enableHighAccuracy:true,timeout:20000,maximumAge:0})};
+$('#siteForm').onsubmit=async ev=>{ev.preventDefault();const x={name:$('#st-name').value.trim(),lat:+$('#st-lat').value,lng:+$('#st-lng').value,r:Math.max(20,Math.min(1000,num($('#st-r').value)||100))};
+  if(!x.name||!isFinite(x.lat)||!isFinite(x.lng)||!x.lat||!x.lng){toast('اكتب الاسم واختار المكان',true);return}
+  const id=uid();try{S.sites[id]=x;await put('sites/'+id,x);$('#siteForm').reset();$('#st-r').value=100;toast('اتضاف '+x.name);rSites()}catch(err){toast('الحفظ فشل: '+err.message,true)}};
+$('#siteRows').onclick=async e=>{const b=e.target.closest('[data-sdel]');if(!b)return;if(!await ask('حذف المكان ده؟ محدش هيقدر يبصم منه بالموبايل.'))return;await del('sites/'+b.dataset.sdel);delete S.sites[b.dataset.sdel];rSites()};
+$('#mpCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#mpLink').textContent);toast('اتنسخ — ابعته للموظفين')}catch{toast('علّم على اللينك وانسخه',true)}};
+function mpRows(){/* phone punches → same rows the device sends: "code\tYYYY-MM-DD HH:MM" */
+  const out=[];for(const p of Object.values(S.mp)){const e=S.emps[p.emp];if(!e||!e.code)continue;const d=new Date(p.t);
+    out.push({t:num(p.t),row:`${e.code}\t${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`})}return out}
+function rMp(){const b=$('#mpRows');if(!b)return;const td=today();const L=Object.values(S.mp).filter(p=>new Date(p.t).toISOString&&(()=>{const d=new Date(p.t);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`===td})()).sort((a,b)=>b.t-a.t);
+  b.innerHTML=L.length?L.map(p=>`<tr><td>${esc(S.emps[p.emp]?.name||p.name||p.email)}</td><td class="n">${new Date(p.t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})}</td><td>${esc(S.sites[p.site]?.name||'')}</td><td class="n">${num(p.dist)} م ±${num(p.acc)}</td></tr>`).join(''):'<tr><td colspan="4" class="mut">مفيش بصمات موبايل النهارده.</td></tr>'}
+
 /* ---------- shifts ---------- */
 const shSel=new Set();
 const offBoxes=(cls,sel,id)=>WD.map((d,i)=>`<label class="chk dayp" style="margin:0;white-space:nowrap"><input type="checkbox" class="${cls}" data-d="${i}"${id?` data-e="${esc(id)}"`:''}${sel.includes(i)?' checked':''} style="width:auto;min-height:0"> ${d.replace('ال','')}</label>`).join(' ');
@@ -595,7 +634,7 @@ function rEmps(){
   $('#empRows').innerHTML=empList(V.showAll).map(e=>`<tr><td>${esc(e.code||'—')}</td><td><b>${esc(e.name)}</b></td><td>${esc(e.job||'')}</td><td class="n">${fmt(e.salary)}</td><td class="n">${fmt(e.allow)}</td><td class="n">${esc(e.start)}–${esc(e.end)}</td><td>${(e.off||[]).map(i=>WD[i]).join('، ')}</td><td>${e.active===false?'<span class="tag">موقوف</span>':'<span class="tag t-ok">شغال</span>'}</td><td><button class="btn ghost sm" data-edit="${esc(e.id)}">تعديل</button> <button class="btn ghost sm" data-slip="${esc(e.id)}">مرتب الشهر</button></td></tr>`).join('')||`<tr><td colspan="9" class="empty">${S.ready?'مفيش موظفين. اضغط "+ موظف جديد".':'جاري التحميل…'}</td></tr>`}
 function openEmp(e){V.editEmp=e?e.id:null;$('#empFormBox').hidden=false;$('#empFormTitle').textContent=e?'تعديل: '+e.name:'موظف جديد';$('#empDel').hidden=!e;
   const f={name:'',code:'',job:'',phone:'',hire:'',salary:'',allow:'',fixed:'',start:'09:00',end:'17:00',off:[5],active:true,...(e||{})};
-  for(const k of['name','code','job','phone','hire','salary','allow','fixed','start','end'])$('#ef-'+k).value=f[k]??'';
+  for(const k of['name','code','job','phone','email','hire','salary','allow','fixed','start','end'])$('#ef-'+k).value=f[k]??'';
   WD.forEach((_,i)=>$('#ef-off-'+i).checked=(f.off||[]).map(Number).includes(i));$('#ef-active').checked=f.active!==false;
   $('#empFormBox').scrollIntoView({behavior:'smooth',block:'start'});$('#ef-name').focus()}
 $('#empNew').onclick=()=>openEmp(null);
@@ -606,9 +645,10 @@ $('#empForm').onsubmit=async ev=>{ev.preventDefault();
   const code=$('#ef-code').value.trim();
   if(code&&Object.values(S.emps).some(x=>String(x.code)===code&&x.id!==V.editEmp)){toast('كود البصمة ده متسجل لموظف تاني',true);return}
   const id=V.editEmp||uid();
-  const e={...(S.emps[id]||{}),id,name:$('#ef-name').value.trim(),code,job:$('#ef-job').value.trim(),phone:$('#ef-phone').value.trim(),hire:$('#ef-hire').value,salary:num($('#ef-salary').value),allow:num($('#ef-allow').value),fixed:num($('#ef-fixed').value),start:$('#ef-start').value||'09:00',end:$('#ef-end').value||'17:00',off:WD.map((_,i)=>i).filter(i=>$('#ef-off-'+i).checked),active:$('#ef-active').checked};
+  const e={...(S.emps[id]||{}),id,name:$('#ef-name').value.trim(),code,job:$('#ef-job').value.trim(),phone:$('#ef-phone').value.trim(),email:$('#ef-email').value.trim().toLowerCase(),hire:$('#ef-hire').value,salary:num($('#ef-salary').value),allow:num($('#ef-allow').value),fixed:num($('#ef-fixed').value),start:$('#ef-start').value||'09:00',end:$('#ef-end').value||'17:00',off:WD.map((_,i)=>i).filter(i=>$('#ef-off-'+i).checked),active:$('#ef-active').checked};
   if(!e.name){toast('اكتب اسم الموظف',true);return}
-  try{S.emps[id]=e;await put('employees/'+id,e);toast('تم حفظ '+e.name);$('#empFormBox').hidden=true;V.editEmp=null;$('#empForm').reset();render()}catch(err){toast('الحفظ فشل: '+err.message,true)}};
+  const oldMail=(S.emps[id]||{}).email||'';
+  try{S.emps[id]=e;await put('employees/'+id,e);await syncStaff(e,oldMail);toast('تم حفظ '+e.name);$('#empFormBox').hidden=true;V.editEmp=null;$('#empForm').reset();render()}catch(err){toast('الحفظ فشل: '+err.message,true)}};
 $('#empDel').onclick=async()=>{const e=S.emps[V.editEmp];if(!e)return;if(!await ask(`حذف ${e.name} نهائياً مع كل حضوره وحوافزه؟ لو عايز توقفه بس، شيل علامة "شغال حالياً".`))return;
   try{for(const[k,a]of Object.entries(S.att))if(a.emp===e.id){await del('att/'+k);delete S.att[k]}
     for(const[k,a]of Object.entries(S.adj))if(a.emp===e.id){await del('adj/'+k);delete S.adj[k]}
@@ -689,7 +729,7 @@ $('#holForm').onsubmit=async ev=>{ev.preventDefault();let a=$('#hf-from').value,
 $('#holRows').onclick=async e=>{const b=e.target.closest('[data-hd]');if(!b)return;try{await del('holidays/'+b.dataset.hd);delete S.hol[b.dataset.hd];rHol()}catch(err){toast(err.message,true)}};
 
 /* ---------- device & import ---------- */
-function rDev(){const C=S.cfg;rBridge();if(document.activeElement?.closest('#devForm')==null){$('#dv-ip').value=C.ip||'';$('#dv-port').value=C.port||'4370';$('#dv-key').value=C.key||'0'}
+function rDev(){const C=S.cfg;rBridge();rSites();rMp();if(document.activeElement?.closest('#devForm')==null){$('#dv-ip').value=C.ip||'';$('#dv-port').value=C.port||'4370';$('#dv-key').value=C.key||'0'}
   const codes=new Set(Object.values(S.emps).flatMap(e=>[String(e.code||''),...(e.pins||[]).map(String)]));const un=(S.cfg.unknown||[]).filter(c=>!codes.has(String(c)));
   const dn=c=>(S.devUsers||{})[c]||((S.dev&&S.dev.users)||[]).find(u=>String(u.uid)===String(c))?.name||'';
   const opts='<option value="">اختار الموظف…</option>'+empList().map(e=>`<option value="${esc(e.id)}">${esc(e.name)}${e.code?' ('+esc(e.code)+')':''}</option>`).join('');
@@ -722,9 +762,10 @@ document.addEventListener('click',async e=>{if(e.target.id!=='devImport')return;
   toast(`اتضاف ${nu.length} موظف`);S.cfg.lastPunchT=0;autoApply();render()});
 let applying=false;
 async function autoApply(){if(applying||!S.ready||!Object.keys(S.emps).length)return;
-  const since=num(S.cfg.lastPunchT,0),docs=Object.values(S.punches).filter(d=>num(d.t)>since);if(!docs.length)return;
+  const since=num(S.cfg.lastPunchT,0),docs=Object.values(S.punches).filter(d=>num(d.t)>since);if(!docs.length&&!mpRows().some(x=>x.t>since))return;
   applying=true;try{const list=[];for(const d of docs)for(const r of d.rows||[]){const[u,ts]=String(r).split('\t');if(u&&ts)list.push({uid:u.trim(),ts:ts.trim()})}
-    const r=await applyPunches(list);const maxT=Math.max(...docs.map(d=>num(d.t)));
+    const mps=mpRows().filter(x=>x.t>since);for(const x of mps){const[u,ts]=x.row.split('\t');list.push({uid:u,ts})}
+    const r=await applyPunches(list);const maxT=Math.max(...docs.map(d=>num(d.t)),...mps.map(x=>x.t));
     await saveCfg({lastPunchT:maxT,lastImport:new Date().toLocaleString('ar-EG')+' (أوتوماتيك)',unknown:[...new Set([...(S.cfg.unknown||[]),...r.unknown])]},true);
     if(r.updated)toast(`اتحدّث ${r.updated} يوم حضور من جهاز البصمة`);render()}
   catch(err){console.warn(err)}finally{applying=false}}
@@ -803,6 +844,8 @@ timer=setTimeout(()=>{if(!S.ready)setSync('err','مش قادر يوصل للبي
   db.doc('hr_config/main').onSnapshot(s=>{S.cfg={...DEF,...(s.exists?s.data():{})};mark('cfg')},fail);
   const sub=(col,key,fn)=>db.collection('hr_'+col).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=fn?fn(d.id,d.data()):d.data());S[key]=o;mark(col)},fail);
   sub('employees','emps',(id,d)=>({...d,id}));sub('att','att');sub('adj','adj');sub('holidays','hol');sub('loans','loans');
+  db.collection('hr_sites').onSnapshot(q=>{S.sites={};q.docs.forEach(d=>S.sites[d.id]=d.data());rSites()},()=>{});
+  db.collection('hr_mpunch',['t','>',Date.now()-400*864e5]).onSnapshot(q=>{S.mp={};q.docs.forEach(d=>S.mp[d.id]=d.data());rMp();autoApply()},()=>{});
   db.doc('hr_device/users').onSnapshot(s=>{S.devUsers=(s.exists&&s.data().map)||{};if(location.hash==='#device')rBridge()},()=>{});
   db.doc('hr_device/status').onSnapshot(s=>{S.dev=s.exists?s.data():null;if(location.hash==='#device')rBridge()},()=>{});
   const since=new Date(Date.now()-400*864e5).toISOString().slice(0,10);

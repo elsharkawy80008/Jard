@@ -119,5 +119,39 @@ service cloud.firestore {
     // البصمات اللي برنامج الربط بيرفعها من كمبيوتر الشركة
     match /hr_punches/{d} { allow read, write: if owner(); }
     match /hr_device/{d} { allow read, write: if owner(); }
+    // بصمة الموبايل: كل موظف بيسجّل بحساب جوجل بتاعه، وجوه نطاق الفرع بس
+    function myEmail() { return request.auth.token.email.lower(); }
+    match /hr_staff/{email} {
+      allow read: if owner() || (signed() && request.auth.token.email_verified == true && myEmail() == email);
+      allow write: if owner();
+    }
+    match /hr_sites/{id} {
+      allow read: if signed();
+      allow write: if owner();
+    }
+    function inSite(p) {
+      let s = get(/databases/$(db)/documents/hr_sites/$(p.site)).data;
+      let dy = (p.lat - s.lat) * 111320;
+      let dx = (p.lng - s.lng) * 96500;
+      return dy * dy + dx * dx <= (s.r + p.acc) * (s.r + p.acc);
+    }
+    match /hr_mpunch/{id} {
+      allow read: if owner() || (signed() && resource.data.email == myEmail());
+      allow create: if signed() && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(['emp','email','name','t','lat','lng','acc','site','dist'])
+        && request.resource.data.email == myEmail()
+        && exists(/databases/$(db)/documents/hr_staff/$(myEmail()))
+        && get(/databases/$(db)/documents/hr_staff/$(myEmail())).data.emp == request.resource.data.emp
+        && request.resource.data.t is int
+        && request.resource.data.t > request.time.toMillis() - 120000
+        && request.resource.data.t < request.time.toMillis() + 120000
+        && request.resource.data.lat is number && request.resource.data.lng is number
+        && request.resource.data.acc is number && request.resource.data.acc >= 0 && request.resource.data.acc <= 150
+        && request.resource.data.site is string
+        && exists(/databases/$(db)/documents/hr_sites/$(request.resource.data.site))
+        && inSite(request.resource.data);
+      allow update: if false;
+      allow delete: if owner();
+    }
   }
 }

@@ -24,6 +24,8 @@ const db = {
     return {
       get: async () => wrapDoc(await getDoc(r)),
       set: data => quick(setDoc(r, JSON.parse(JSON.stringify(data)))),
+      /* waits for the server to accept (or refuse) the save */
+      save: data => setDoc(r, JSON.parse(JSON.stringify(data))),
       delete: () => quick(deleteDoc(r)),
       onSnapshot: (cb, err) => onSnapshot(r, { includeMetadataChanges: true }, s => cb(wrapDoc(s)), e => err && err(e)),
     };

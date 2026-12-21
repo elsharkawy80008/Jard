@@ -305,7 +305,7 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
   <div class="ask">
     <h2>اسأل عن صنف</h2>
     <p class="hint">قول أو اكتب مثلاً: <b>«عندنا كام بطانية أصلا 6 كيلو بيج؟»</b> أو <b>«المخدات موجودة فين؟»</b></p>
-    <div class="row"><input id="askBox" type="search" placeholder="اسم الصنف أو سؤالك…" aria-label="سؤال عن صنف" autocomplete="off"><button class="mic" id="askMic" type="button" hidden aria-label="اسأل بالكلام"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="btn gold" id="askGo" type="button">اسأل</button></div>
+    <div class="row"><input id="askBox" type="search" placeholder="اسم الصنف أو سؤالك…" aria-label="سؤال عن صنف" autocomplete="off"><button class="mic" id="askMic" type="button" hidden aria-label="اسأل بالكلام"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="mic" id="askVoice" type="button" aria-label="الرد بالصوت" style="font-size:20px">🔊</button><button class="btn gold" id="askGo" type="button">اسأل</button></div>
     <div class="ans" id="ans" hidden aria-live="polite"></div>
   </div>
   <div class="bar"><h2>إجمالي المخازن</h2></div>
@@ -851,7 +851,17 @@ function localMatch(q,ag){
   const best=Math.max(0,...sc.map(x=>x[1]));if(!best)return[];
   const need=Math.max(best,Math.ceil(toks.length*0.6));
   return sc.filter(x=>x[1]>=Math.min(best,need)).map(x=>x[0])}
-async function ask(q){
+/* voice replies: answer out loud when the question was spoken */
+const voiceOn=()=>{try{return localStorage.voiceReply!=='0'}catch(e){return true}};
+let arVoice=null;function pickVoice(){try{const v=speechSynthesis.getVoices();arVoice=v.find(x=>/^ar[-_]EG/i.test(x.lang))||v.find(x=>/^ar/i.test(x.lang))||null}catch(e){}}
+try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
+let noVoiceWarned=false;
+function sayOut(t){if(!t)return;try{if(listening&&dict){dict.stop().catch(()=>{});setMic(false)}
+  if(!arVoice)pickVoice();if(!arVoice&&!noVoiceWarned){noVoiceWarned=true;toast('الجهاز ده معندوش صوت عربي — ممكن الرد يطلع غلط. من إعدادات الجهاز ضيف صوت «العربية (مصر)».',7000)}
+  const u=new SpeechSynthesisUtterance(String(t).replace(/(\d),(\d)/g,'$1$2'));u.lang=arVoice?arVoice.lang:'ar-EG';try{if(arVoice)u.voice=arVoice}catch(e){}u.rate=1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){toast('الصوت مش متاح هنا')}}
+function paintVoice(){const b=$('askVoice');if(b){b.textContent=voiceOn()?'🔊':'🔇';b.title=voiceOn()?'الرد بالصوت شغال':'الرد بالصوت مقفول';b.setAttribute('aria-pressed',voiceOn())}}
+async function ask(q,opt){await askCore(q);if(opt&&opt.voice&&voiceOn())sayOut(lastAnswer)}
+async function askCore(q){
   q=String(q||'').trim();if(!q)return;const box=$('ans');box.hidden=false;
   const ag=aggregate();
   if(!ag.length){showAnswer(q,{items:[],label:''});return}
@@ -883,7 +893,7 @@ $('ans').addEventListener('click',e=>{const b=e.target.closest('[data-jc]');if(b
 function showAnswer(q,{items:its,label}){
   const box=$('ans');
   if(!its.length){const cs=sysHits(q);
-    if(cs.length){lastAnswer='الصنف ده لسه متجردش في أي مخزن.';box.innerHTML=`<div class="h"><b>لسه متجردش في أي مخزن</b><span class="big num">0 <small>قطعة</small></span></div><div class="its">موجود في السيستم — دوس «جرّده» وابدأ عدّه:</div>`+sysRows(cs);return}
+    if(cs.length){lastAnswer=`${cs[0].name}: لسه متجردش في أي مخزن، بس موجود في السيستم${cs.length>1?` ومعاه ${cs.length-1} صنف تاني شبهه`:''}. دوس جرّده وابدأ.`;box.innerHTML=`<div class="h"><b>لسه متجردش في أي مخزن</b><span class="big num">0 <small>قطعة</small></span></div><div class="its">موجود في السيستم — دوس «جرّده» وابدأ عدّه:</div>`+sysRows(cs);return}
     lastAnswer='مش لاقي صنف بالاسم ده.';box.innerHTML=`<div class="h"><b>${esc(lastAnswer)}</b></div><div class="its">جرّب تقول جزء من الاسم أو الكود، زي «العلياء» أو «مورا».</div>`;return}
   const ss=allStores();const tot=sumBy(its,a=>a.total);
   const title=its.length===1?its[0].name+(its[0].color?' '+its[0].color:''):(label||its[0].cat);
@@ -896,9 +906,10 @@ function showAnswer(q,{items:its,label}){
     (its.length>1?`<div class="its">${its.slice(0,30).map(a=>esc(a.name+(a.color?' '+a.color:''))+': '+fmt(a.total)).join(' · ')}${its.length>30?' …':''}</div>`:'')+
     (()=>{const cs=sysHits(q,its).slice(0,5);return cs.length?`<div class="its">أصناف تانية في السيستم لسه متجردتش:</div>`+sysRows(cs):''})()+
     `<div class="acts"><button class="btn ghost" type="button" id="speak">اسمع الرد</button><button class="btn ghost" type="button" id="ansShow">افتح في القايمة</button></div>`;
-  $('speak').onclick=()=>{try{if(listening&&dict){dict.stop().catch(()=>{});setMic(false)}const u=new SpeechSynthesisUtterance(lastAnswer.replace(/,/g,''));u.lang='ar-EG';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){toast('الصوت مش متاح هنا')}};
+  $('speak').onclick=()=>sayOut(lastAnswer);
   $('ansShow').onclick=()=>{its.forEach(a=>gOpen.add(a.k));$('gq').value=its.length===1?its[0].name:'';renderGroup();$('gList').scrollIntoView({behavior:'smooth'})}}
 $('askGo').onclick=()=>ask($('askBox').value);
+$('askVoice').onclick=()=>{try{localStorage.voiceReply=voiceOn()?'0':'1'}catch(e){}paintVoice();if(voiceOn())sayOut('تمام، هرد عليك بالصوت')};paintVoice();
 $('askBox').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ask($('askBox').value)}});
 
 $('gList').addEventListener('click',e=>{const b=e.target.closest('.gi');if(!b)return;const k=b.dataset.k;gOpen.has(k)?gOpen.delete(k):gOpen.add(k);renderGroup()});
@@ -1401,7 +1412,7 @@ function start(){
   dict.onPartial(({text})=>{if(!$('vChat').hidden)return;if(!$('vGroup').hidden)$('askBox').value=text;else $('live').textContent=(sbuf.join(' ')+' '+text).trim()});
   dict.onFinal(({text,alts})=>{
     if(!$('vChat').hidden){const v=$('chatTxt').value.trim();$('chatTxt').value=(v?v+' ':'')+text;dict.stop().catch(()=>{});setMic(false);return}
-    if(!$('vGroup').hidden){$('askBox').value=text;ask(text);return}
+    if(!$('vGroup').hidden){$('askBox').value=text;ask(text,{voice:true});return}
     if(!$('vTr').hidden){const pk=pickAlt([text,...(alts||[])]);$('trLine').value=pk;addLine(pk);return}
     const pick=pickAlt([text,...(alts||[])]);const n=norm(pick).replace(/[.،,!؟?]/g,'').trim();
     if(CMD_OK.test(n)||CMD_NO.test(n)){flushSpeech().then(()=>handle(pick));return}

@@ -506,8 +506,8 @@ $('#empImport').onchange=async e=>{const f=e.target.files[0];e.target.value='';i
     const byCode={};Object.values(S.emps).forEach(x=>{if(x.code)byCode[String(x.code).trim()]=x});let add=0,upd=0;
     for(const x of list){const code=String(x.code||'').trim(),old=code&&byCode[code];
       const hire=/^\d{2}\/\d{2}\/\d{4}$/.test(x.hire||'')?x.hire.split('/').reverse().join('-'):(x.hire||'');
-      const base={name:String(x.name).trim(),code,job:x.job||'',phone:x.phone||'',hire,salary:num(x.salary),dept:x.dept||'',branch:x.branch||''};
-      const emp=old?{...old,...Object.fromEntries(Object.entries(base).filter(([k,v])=>v!==''&&v!=null))}:{id:uid(),allow:0,fixed:0,start:x.start||'09:00',end:x.end||'17:00',off:x.off||[5],active:true,...base};
+      const base={name:String(x.name).trim(),code,job:x.job||'',phone:x.phone||'',hire,salary:num(x.salary),dept:x.dept||'',branch:x.branch||'',start:x.start||'',end:x.end||''};
+      const emp=old?{...old,...Object.fromEntries(Object.entries(base).filter(([k,v])=>v!==''&&v!=null))}:{id:uid(),allow:0,fixed:0,off:x.off||[5],active:true,...base,start:x.start||'09:00',end:x.end||'17:00'};
       if(old)upd++;else add++;S.emps[emp.id]=emp;await put('employees/'+emp.id,emp)}
     M.innerHTML=`<p class="t-ok"><b>تم ✔</b> اتضاف ${add} موظف واتحدّث ${upd}. راجع مواعيد الحضور والانصراف وأيام الراحة لكل واحد.</p>`;S.cfg.lastPunchT=0;if(typeof autoApply==='function')autoApply();render()}
   catch(err){M.innerHTML=`<p class="t-red">الملف ماتقراش: ${esc(err.message||err)}</p>`}};

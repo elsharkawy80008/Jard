@@ -315,10 +315,17 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
 .trf{margin-top:12px}
 .trl{display:flex;gap:8px;margin-top:4px}
 .trl .mic{width:52px;height:auto;min-height:46px;border-radius:8px;box-shadow:none;flex:none}.trl .mic svg{width:22px;height:22px}
-.ln{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
-.ln .nm{font-weight:700}.ln .sub{grid-column:1/-1;font-size:13px;color:var(--mut)}.ln .bad{color:var(--red);font-weight:700}
-.ln input{min-height:42px;font-weight:700;text-align:center}
-.ln .x{min-height:42px;padding:6px 12px}
+.ln{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;background:var(--panel)}
+.ln .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.ln .nm{font-weight:800;font-size:17px}
+.ln .bal{font-size:13px;color:var(--mut);margin:4px 0 8px}.ln .bal b{color:var(--ink)}
+.ln .q3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ln .q3 label{font-size:12px;color:var(--mut);display:block;line-height:1.3;min-height:2.6em}
+.ln .q3 input{min-height:46px;font-weight:800;font-size:18px;text-align:center}
+.ln .q3 .ro{min-height:46px;border-radius:8px;background:var(--steel);display:grid;place-items:center;font-weight:800;font-size:18px}
+.ln .after{font-size:13px;margin-top:8px;color:var(--ok);font-weight:700}.ln .bad{color:var(--red);font-weight:800}
+.ln .x{min-height:38px;padding:4px 12px}
+.trc table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}.trc th,.trc td{border-top:1px solid var(--line);padding:6px 4px;text-align:start}.trc th{color:var(--mut);font-weight:600;font-size:12px}.trc td.n{font-weight:800}
 .trc{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px;background:var(--panel)}
 .trc .h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
 .trc .h b{font-size:17px}.trc .sub{font-size:13px;color:var(--mut)}
@@ -341,6 +348,7 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
     <div class="trf"><label for="trLine">الصنف والعدد (اكتب أو اتكلم)، مثلًا: «بطانية أصلا 6 كيلو 3 كراتين»</label>
       <div class="trl"><input id="trLine" list="trItems" autocomplete="off" placeholder="الصنف والعدد…"><button class="mic" id="trMic" type="button" hidden aria-label="قول الصنف"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="btn gold" id="trAdd" type="button">ضيف</button></div>
       <datalist id="trItems"></datalist></div>
+    <div class="trf"><label for="trPick">أو اختار من رصيد المخزن</label><select id="trPick"></select></div>
     <div id="trLines"></div>
     <div class="trf"><label for="trNote">ملاحظة (اختياري)</label><input id="trNote" autocomplete="off" placeholder="مثلًا: اسم السواق أو رقم العربية"></div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:700" id="trRecvWrap"><input type="checkbox" id="trRecv" style="width:22px;min-height:22px"> استلام على طول في المخزن التاني</label>
@@ -842,22 +850,37 @@ function renderTr(){
   $('trRecvWrap').hidden=!canStore(tv);if(!canStore(tv))$('trRecv').checked=false;
   const its=trFromItems();
   $('trItems').innerHTML=its.map(i=>`<option value="${esc(itemLabel(i))}">`).join('');
-  const used={};let tot=0,bad=false;
-  $('trLines').innerHTML=trLines.map((l,ix)=>{const it=its.find(i=>i.id===l.iid);const have=it?total(it):0;used[l.iid]=(used[l.iid]||0)+l.q;
-    const over=!it||used[l.iid]>have;if(over)bad=true;tot+=l.q;
-    return`<div class="ln"><span class="nm">${esc(itemLabel(l))}</span><input type="number" inputmode="numeric" min="1" value="${l.q}" data-ix="${ix}" aria-label="العدد بالقطعة"><button class="btn del x" type="button" data-rmln="${ix}">شيل</button>
-      <span class="sub">${esc(qtyTxt(l.q,l.per,l.unit))} · الموجود ${it?esc(qtyTxt(have,it.per,unitOf(it))):'مش موجود'}${over?' · <span class="bad">أكتر من الموجود</span>':''}</span></div>`}).join('');
-  $('trTot').textContent=fmt(tot);$('trGo').disabled=!trLines.length||bad;
-  const can=t=>canStore(t.to),list=transfers.slice().sort((a,b)=>(b.t||0)-(a.t||0));
+  $('trPick').innerHTML='<option value="">اختار صنف…</option>'+its.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})).map(i=>`<option value="${esc(i.id)}">${esc(itemLabel(i)+' — الرصيد: '+qtyTxt(total(i),i.per,unitOf(i)))}</option>`).join('');
+  const lnHtml=$('trLines').querySelector('input:focus')?null:1;
+  if(lnHtml)$('trLines').innerHTML=trLines.map((l,ix)=>{const u=UNITS[l.unit]||UNITS['كرتونة'];
+    return`<div class="ln" data-ln="${ix}"><div class="top"><span class="nm">${esc(itemLabel(l))}</span><button class="btn del x" type="button" data-rmln="${ix}">شيل</button></div>
+      <div class="bal" data-bal></div>
+      <div class="q3">${l.per?`<div><label>عدد ${esc(u.many)}</label><input type="number" inputmode="numeric" min="0" data-ix="${ix}" data-f="ctn" value="${l.ctn||''}" placeholder="0"></div>`:''}
+        <div><label>قطع فرط</label><input type="number" inputmode="numeric" min="0" data-ix="${ix}" data-f="pcs" value="${l.pcs||''}" placeholder="0"></div>
+        ${l.per?`<div><label>ال${esc(u.one)} فيها (من الجرد)</label><div class="ro num">${fmt(l.per)}</div></div>`:''}
+        <div><label>الإجمالي بالقطعة</label><div class="ro num" data-tot></div></div></div>
+      <div class="after" data-after></div></div>`}).join('');
+  updLines()
+  {const can=t=>canStore(t.to),list=transfers.slice().sort((a,b)=>(b.t||0)-(a.t||0));
   const card=t=>{const q=(t.lines||[]).reduce((s,l)=>s+(+l.q||0),0);
     const st={sent:'مستني الاستلام',received:'اتستلم',cancelled:'اتلغى'}[t.status]||t.status;
     return`<div class="trc"><div class="h"><b>إذن ${esc(t.no||'')} · ${esc(short(t.from))} ← ${esc(short(t.to))}</b><span class="st-${esc(t.status)}">${esc(st)}</span></div>
       <div class="sub">${esc(t.date||'')} · عمله ${esc(t.byName||'')}${t.recName?' · استلمه '+esc(t.recName):''}${t.note?' · '+esc(t.note):''} · ${fmt(q)} قطعة</div>
-      <ul>${(t.lines||[]).map(l=>`<li>${esc(itemLabel(l))}: ${esc(qtyTxt(l.q,l.per,l.unit))}</li>`).join('')}</ul>
+      <table><thead><tr><th>الصنف</th><th>الكمية</th><th>بالقطعة</th></tr></thead><tbody>${(t.lines||[]).map(l=>`<tr><td>${esc(itemLabel(l))}</td><td>${esc(qtyTxt(l.q,l.per,l.unit))}${+l.per?` <small style="color:var(--mut)">(×${fmt(l.per)})</small>`:''}</td><td class="n num">${fmt(l.q)}</td></tr>`).join('')}</tbody></table>
       ${t.status==='sent'?`<div class="acts">${can(t)?`<button class="btn gold" type="button" data-recv="${esc(t.id)}">استلام في ${esc(short(t.to))}</button>`:''}${canStore(t.from)?`<button class="btn del" type="button" data-cancel="${esc(t.id)}">إلغاء الإذن</button>`:''}</div>`:''}</div>`};
   const inc=list.filter(t=>t.status==='sent');
   $('trIn').innerHTML=inc.length?inc.map(card).join(''):'<div class="empty">مفيش تحويلات مستنية.</div>';
-  $('trList').innerHTML=list.length?list.slice(0,100).map(card).join(''):'<div class="empty">لسه مفيش تحويلات.</div>'}
+  $('trList').innerHTML=list.length?list.slice(0,100).map(card).join(''):'<div class="empty">لسه مفيش تحويلات.</div>'}}
+/* quantities are tied to the count: cartons × pieces-per-carton (from the count) + loose = pieces; balance before and after */
+function updLines(){
+  const its=trFromItems(),used={};let tot=0,bad=false;
+  trLines.forEach((l,ix)=>{l.q=(+l.ctn||0)*(+l.per||0)+(+l.pcs||0);const it=its.find(i=>i.id===l.iid);const have=it?total(it):0;
+    used[l.iid]=(used[l.iid]||0)+l.q;const left=have-used[l.iid];tot+=l.q;if(!it||left<0||!l.q)bad=true;
+    const box=$('trLines').querySelector(`[data-ln="${ix}"]`);if(!box)return;
+    box.querySelector('[data-bal]').innerHTML=it?`الرصيد في ${esc(short($('trFrom').value))} (من الجرد): <b>${esc(qtyTxt(have,it.per,unitOf(it)))}</b> = ${fmt(have)} قطعة`:'<span class="bad">الصنف ده مش موجود في رصيد المخزن</span>';
+    box.querySelector('[data-tot]').textContent=fmt(l.q);
+    box.querySelector('[data-after]').innerHTML=!l.q?'<span class="bad">اكتب الكمية</span>':left<0?`<span class="bad">أكتر من الرصيد بـ ${fmt(-left)} قطعة</span>`:`هيتحوّل ${esc(qtyTxt(l.q,l.per,l.unit))} · الرصيد بعد التحويل: ${esc(qtyTxt(left,l.per,l.unit))}`});
+  $('trTot').textContent=fmt(tot);$('trGo').disabled=!trLines.length||bad}
 function addLine(text){
   text=String(text||'').trim();if(!text)return;const its=trFromItems(),from=$('trFrom').value;
   if(!its.length){toast('مفيش أصناف متسجلة في '+from);return}
@@ -868,15 +891,19 @@ function addLine(text){
   if(!cands.length){const L=loose(l.name);cands=its.filter(i=>L&&loose(i.name).includes(L))}
   if(l.color){const f=cands.filter(i=>colorKey(i.color||'')===colorKey(l.color));if(f.length)cands=f}
   if(!cands.length){toast(`مش لاقي «${l.name||text}» في ${from}`);return}
-  const it=cands[0];let q=(+l.pcs||0)+(+l.ctn||0)*(+l.per||+it.per||0);
-  if(!q){$('trLine').value=itemLabel(it)+' ';$('trLine').focus();toast('اكتب العدد بعد اسم الصنف');return}
+  const it=cands[0];
   if(cands.length>1&&!l.color)toast(`اخترت «${itemLabel(it)}». لو تقصد لون تاني قوله.`);
-  trLines.push({iid:it.id,name:it.name,color:it.color||'',unit:unitOf(it),per:+it.per||0,cat:it.cat||catOf(it.name),q});
-  $('trLine').value='';$('trMsg').textContent='';renderTr()}
+  pushLine(it,+l.ctn||0,+l.pcs||0);$('trLine').value=''}
+function pushLine(it,ctn,pcs){
+  const per=+it.per||0;if(!per){pcs+=ctn*0;ctn=0}else if(pcs>=per){ctn+=Math.floor(pcs/per);pcs=pcs%per}
+  trLines.push({iid:it.id,name:it.name,color:it.color||'',unit:unitOf(it),per,cat:it.cat||catOf(it.name),ctn,pcs,q:ctn*per+pcs});
+  $('trMsg').textContent='';renderTr();
+  if(!ctn&&!pcs){const box=$('trLines').querySelector(`[data-ln="${trLines.length-1}"] input`);if(box)box.focus()}}
+$('trPick').onchange=e=>{const it=trFromItems().find(i=>i.id===e.target.value);e.target.value='';if(it)pushLine(it,0,0)};
 $('trAdd').onclick=()=>addLine($('trLine').value);
 $('trLine').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addLine($('trLine').value)}});
 $('trFrom').onchange=()=>{trLines=[];renderTr()};$('trTo').onchange=renderTr;
-$('trLines').addEventListener('input',e=>{const ix=e.target.dataset.ix;if(ix==null)return;trLines[ix].q=Math.max(0,+e.target.value||0);clearTimeout(renderTr.t);renderTr.t=setTimeout(renderTr,600)});
+$('trLines').addEventListener('input',e=>{const ix=e.target.dataset.ix,f=e.target.dataset.f;if(ix==null||!f)return;trLines[ix][f]=Math.max(0,Math.floor(+e.target.value||0));updLines()});
 $('trLines').addEventListener('click',e=>{const b=e.target.closest('[data-rmln]');if(b){trLines.splice(+b.dataset.rmln,1);renderTr()}});
 /* add quantities into a warehouse's latest count, merging with the same item */
 async function addToStore(st,lines,ops){
@@ -893,12 +920,13 @@ $('trGo').onclick=async()=>{
   const from=$('trFrom').value,to=$('trTo').value,fc=latestOf(from);if(!trLines.length||!fc||from===to)return;
   const b=$('trGo');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='تأكيد التحويل';setTimeout(()=>{b.dataset.sure='';b.textContent='تنفيذ التحويل'},5000);return}
   b.dataset.sure='';b.textContent='تنفيذ التحويل';
+  updLines();if($('trGo').disabled)return;
   const its=gItems[from]||[],need={};for(const l of trLines)need[l.iid]=(need[l.iid]||0)+l.q;
   const ops=[];
   for(const iid in need){const it=its.find(i=>i.id===iid);if(!it||need[iid]>total(it)){$('trMsg').textContent='فيه صنف عدده أكتر من الموجود. راجع الأعداد.';return}
     const {id,...d}=it;ops.push({path:`counts/${fc.id}/items/${iid}`,data:{...d,...repack(it.per,total(it)-need[iid]),t:Date.now()}})}
   const d=new Date(),tid=uid(),no=String(d.getFullYear()).slice(2)+pad(d.getMonth()+1)+pad(d.getDate())+'-'+String(Math.floor(Math.random()*9000)+1000);
-  const tr={no,from,to,fromCount:fc.id,date:todayStr(),t:Date.now(),by:me||'',byName:myName||'',note:$('trNote').value.trim(),status:'sent',lines:trLines.map(({iid,name,color,unit,per,cat,q})=>({iid,name,color,unit,per,cat,q}))};
+  const tr={no,from,to,fromCount:fc.id,date:todayStr(),t:Date.now(),by:me||'',byName:myName||'',note:$('trNote').value.trim(),status:'sent',lines:trLines.map(({iid,name,color,unit,per,cat,q})=>({iid,name,color,unit,per,cat,q,...repack(per,q)}))};
   const now=$('trRecv').checked&&canStore(to);
   if(now){const cid=await addToStore(to,tr.lines,ops);Object.assign(tr,{status:'received',recBy:me||'',recName:myName||'',recT:Date.now(),toCount:cid})}
   ops.push({path:'transfers/'+tid,data:tr});
@@ -913,10 +941,10 @@ $('vTr').addEventListener('click',async e=>{const r=e.target.closest('[data-recv
     else{await addToStore(t.from,t.lines,ops);ops.push({path:'transfers/'+id,data:{...tt,status:'cancelled',cancelBy:me||'',cancelName:myName||'',cancelT:Date.now()}});await db.batch(ops);toast('اتلغى إذن '+t.no+' ورجعت الكميات')}}
   catch(err){toast('محصلش. اتأكد إن ليك صلاحية على المخزن.')}});
 $('trXls').onclick=async()=>{if(!downloads)return;try{await loadXLSX()}catch(e){toast('مقدرتش أجهّز ملف Excel.');return}
-  const A=[['مجموعة الشرقاوي — أذون التحويل بين المخازن'],[],['رقم الإذن','التاريخ','من مخزن','إلى مخزن','الحالة','الصنف','اللون','الكمية بالقطعة','بالعبوات','عمله','استلمه','ملاحظة']];
+  const A=[['مجموعة الشرقاوي — أذون التحويل بين المخازن'],[],['رقم الإذن','التاريخ','من مخزن','إلى مخزن','الحالة','الصنف','اللون','نوع العبوة','عدد العبوات','قطع في العبوة','قطع فرط','الإجمالي بالقطعة','عمله','استلمه','ملاحظة']];
   const stx={sent:'مستني الاستلام',received:'اتستلم',cancelled:'اتلغى'};
-  for(const t of transfers.slice().sort((a,b)=>(b.t||0)-(a.t||0)))for(const l of t.lines||[])A.push([t.no,t.date,t.from,t.to,stx[t.status]||t.status,l.name,l.color||'',+l.q||0,qtyTxt(l.q,l.per,l.unit),t.byName||'',t.recName||'',t.note||'']);
-  const wb=XLSX.utils.book_new(),sh=XLSX.utils.aoa_to_sheet(A);sh['!cols']=[{wch:13},{wch:11},{wch:16},{wch:16},{wch:14},{wch:28},{wch:10},{wch:13},{wch:22},{wch:14},{wch:14},{wch:20}];
+  for(const t of transfers.slice().sort((a,b)=>(b.t||0)-(a.t||0)))for(const l of t.lines||[]){const r=repack(l.per,l.q);A.push([t.no,t.date,t.from,t.to,stx[t.status]||t.status,l.name,l.color||'',+l.per?(l.unit||'كرتونة'):'',r.ctn,+l.per||'',r.pcs,+l.q||0,t.byName||'',t.recName||'',t.note||''])}
+  const wb=XLSX.utils.book_new(),sh=XLSX.utils.aoa_to_sheet(A);sh['!cols']=[{wch:13},{wch:11},{wch:16},{wch:16},{wch:14},{wch:28},{wch:10},{wch:10},{wch:11},{wch:12},{wch:9},{wch:14},{wch:14},{wch:14},{wch:20}];
   XLSX.utils.book_append_sheet(wb,sh,'أذون التحويل');wb.Workbook={Views:[{RTL:true}]};
   const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});
   try{await downloads.save({filename:'أذون التحويل '+todayStr()+'.xlsx',data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}catch(e){toast('التنزيل اتلغى أو متمش.')}};

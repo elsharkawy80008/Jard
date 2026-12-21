@@ -120,7 +120,7 @@ body.locked .tabs,body.locked .meta,body.locked main{display:none!important}
 .tabs a[hidden]{display:none}.tabs a.on{color:var(--ivory);border-bottom-color:var(--gold)}
 #vStore[hidden],#vGroup[hidden],#vSet[hidden],#vTr[hidden],.meta[hidden]{display:none}
 </style>
-<nav class="tabs" aria-label="الشاشات"><div class="in"><a href="#store" id="tStore">الجرد</a><a href="#group" id="tGroup">الإجمالي</a><a href="#transfer" id="tTr">التحويلات</a><a href="#settings" id="tSet">الإعدادات</a><a href="vc.html" id="tVC" hidden>فودافون كاش</a></div></nav>
+<nav class="tabs" aria-label="الشاشات"><div class="in"><a href="#store" id="tStore">الجرد</a><a href="#group" id="tGroup">الإجمالي</a><a href="#transfer" id="tTr">التحويلات</a><a href="#chat" id="tChat">الدردشة<span class="badge" id="chatBadge" hidden></span></a><a href="#settings" id="tSet">الإعدادات</a><a href="vc.html" id="tVC" hidden>فودافون كاش</a></div></nav>
 
 <style>
 main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
@@ -176,6 +176,15 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .seg button{min-height:46px;border:0;background:var(--panel);font-weight:700;cursor:pointer;border-inline-start:1px solid var(--line)}.seg button:first-child{border-inline-start:0}
 .seg button[aria-checked=true]{background:var(--gold);color:#10201f}
+.badge[hidden]{display:none}.badge{display:inline-block;min-width:18px;height:18px;line-height:18px;padding:0 5px;margin-inline-start:4px;border-radius:9px;background:var(--wine);color:#fff;font-size:11px;font-weight:700;text-align:center;vertical-align:middle}
+#chatList{max-height:62vh;min-height:40vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px 10px}
+.msg{max-width:82%;align-self:flex-start;background:var(--steel);border-radius:14px 14px 14px 4px;padding:6px 12px}
+.msg.mine{align-self:flex-end;background:#173537;color:#F5F1E6;border-radius:14px 14px 4px 14px}.msg.mine .tm,.msg.mine .tm button{color:#D6A869}
+.msg .who{font-size:12px;font-weight:700;color:var(--wine)}.msg.mine .who{display:none}
+.msg .tx{white-space:pre-wrap;word-break:break-word}.msg .tm{font-size:11px;color:var(--mut);text-align:end;display:flex;gap:8px;justify-content:flex-end}
+.msg .tm button{background:none;border:0;color:var(--mut);cursor:pointer;font:inherit;padding:0;text-decoration:underline}
+.dday{align-self:center;font-size:12px;color:var(--mut);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 10px}
+#chatForm{display:flex;align-items:flex-end;gap:8px;flex-wrap:nowrap}#chatForm textarea{min-width:0;width:auto}.chatin textarea{flex:1;resize:none;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);max-height:120px}
 .chip{display:inline-block;font-size:13px;font-weight:700;padding:0 8px;border-radius:20px;background:var(--steel);color:var(--ink);margin-inline-start:6px}
 .grid input{font-weight:700;font-size:18px}
 .tot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px}
@@ -372,6 +381,12 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
   </div>
   <div class="box"><h3>مستني الاستلام</h3><div id="trIn"><div class="empty">مفيش تحويلات مستنية.</div></div></div>
   <div class="box"><div class="bar" style="margin:0 0 6px"><h3 style="margin:0">سجل التحويلات</h3><button class="btn ghost" id="trXls" type="button">تنزيل Excel</button></div><div id="trList"><div class="empty">لسه مفيش تحويلات.</div></div></div>
+</section>
+<section id="vChat" hidden aria-label="الدردشة">
+  <h2>دردشة الفريق</h2>
+  <div class="box chatbox"><div id="chatList" aria-live="polite"><div class="empty">بيحمّل…</div></div>
+    <form id="chatForm" class="row chatin" autocomplete="off"><textarea id="chatTxt" rows="1" maxlength="1000" placeholder="اكتب رسالة…" aria-label="رسالة"></textarea><button class="mic" id="chatMic" type="button" hidden aria-label="اتكلم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="btn gold" type="submit">ابعت</button></form>
+    <p class="hint" style="color:var(--mut);margin:6px 0 0">الرسايل بتظهر لكل اللي شغالين على البرنامج. بيظهر آخر 30 يوم.</p></div>
 </section>
 <section id="vSet" hidden aria-label="الإعدادات">
   <h2>الإعدادات</h2>
@@ -878,10 +893,30 @@ $('askBox').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault(
 $('gList').addEventListener('click',e=>{const b=e.target.closest('.gi');if(!b)return;const k=b.dataset.k;gOpen.has(k)?gOpen.delete(k):gOpen.add(k);renderGroup()});
 $('gStores').addEventListener('click',e=>{const b=e.target.closest('.st');if(!b)return;switchStore(b.dataset.st).catch(()=>{});location.hash='store'});
 $('gq').addEventListener('input',renderGroup);
-function route(){const h=location.hash,g=h==='#group',st=h==='#settings',tr=h==='#transfer',sv=!g&&!st&&!tr;
-  $('vGroup').hidden=!g;$('vSet').hidden=!st;$('vTr').hidden=!tr;$('vStore').hidden=!sv;$('metaBar').hidden=!sv;
-  $('tGroup').classList.toggle('on',g);$('tSet').classList.toggle('on',st);$('tTr').classList.toggle('on',tr);$('tStore').classList.toggle('on',sv);
-  if(g)renderGroup();if(st)renderTeam();if(tr)renderTr()}
+function route(){const h=location.hash,g=h==='#group',st=h==='#settings',tr=h==='#transfer',ch=h==='#chat',sv=!g&&!st&&!tr&&!ch;
+  $('vGroup').hidden=!g;$('vSet').hidden=!st;$('vTr').hidden=!tr;$('vChat').hidden=!ch;$('vStore').hidden=!sv;$('metaBar').hidden=!sv;
+  $('tGroup').classList.toggle('on',g);$('tSet').classList.toggle('on',st);$('tTr').classList.toggle('on',tr);$('tChat').classList.toggle('on',ch);$('tStore').classList.toggle('on',sv);
+  if(g)renderGroup();if(st)renderTeam();if(tr)renderTr();if(ch)renderChat(true)}
+/* team chat */
+let chat=[],chatSeen=+lsGet('jard.chatSeen')||0;
+function renderChat(scroll){const L=$('chatList');if(!L)return;
+  const open=!$('vChat').hidden&&document.visibilityState==='visible';
+  if(open&&chat.length){chatSeen=Math.max(chatSeen,chat[chat.length-1].t||0);try{localStorage.setItem('jard.chatSeen',chatSeen)}catch(e){}}
+  const unread=chat.filter(m=>(m.t||0)>chatSeen&&m.uid!==me).length;$('chatBadge').hidden=!unread;$('chatBadge').textContent=unread>99?'99+':unread;
+  if($('vChat').hidden)return;
+  const near=L.scrollHeight-L.scrollTop-L.clientHeight<80;let day='';
+  L.innerHTML=chat.length?chat.map(m=>{const d=new Date(m.t||Date.now()),ds=d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
+    const sep=ds!==day?(day=ds,`<div class="dday">${esc(ds)}</div>`):'';const mine=m.uid===me;
+    return sep+`<div class="msg${mine?' mine':''}"><div class="who">${esc(m.name||'')}</div><div class="tx">${esc(m.text||'')}</div><div class="tm">${(mine||isAdmin)?`<button type="button" data-delmsg="${esc(m.id)}">مسح</button>`:''}<span>${d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})}${m.pend?' ⏳':''}</span></div></div>`}).join(''):'<div class="empty">لسه مفيش رسايل. ابدأ إنت.</div>';
+  if(scroll||near)L.scrollTop=L.scrollHeight}
+document.addEventListener('visibilitychange',()=>renderChat(false));
+$('chatForm').addEventListener('submit',e=>{e.preventDefault();const t=$('chatTxt').value.trim();if(!t||!db)return;
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  db.doc('chat/'+id).set({uid:me,name:myName||'بدون اسم',text:t.slice(0,1000),t:Date.now()}).catch(()=>toast('الرسالة ماتبعتتش. اتأكد من النت.'));
+  $('chatTxt').value='';$('chatTxt').style.height='';renderChat(true)});
+$('chatTxt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('chatForm').requestSubmit()}});
+$('chatTxt').addEventListener('input',e=>{e.target.style.height='';e.target.style.height=Math.min(120,e.target.scrollHeight)+'px'});
+$('chatList').addEventListener('click',e=>{const b=e.target.closest('[data-delmsg]');if(!b)return;if(!confirm('تمسح الرسالة دي؟'))return;db.doc('chat/'+b.dataset.delmsg).delete().catch(()=>toast('مقدرتش أمسحها'))});
 function ping(){if(!db||!me)return;const c=counts.find(c=>c.id===meta.current)||{};
   db.doc('team/'+me).set({last:Date.now(),store:c.store||'',name:myName||''}).catch(()=>{})}
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);if(m<3)return'شغال دلوقتي';if(m<60)return`من ${m} دقيقة`;const h=Math.round(m/60);if(h<24)return`من ${h} ساعة`;return new Date(t).toLocaleDateString('ar-EG')};
@@ -1194,7 +1229,7 @@ function pickAlt(list){const names=[...new Set(items.map(i=>i.name))];if(!names.
 const micClick=()=>{if(!dict)return;
   if(listening){dict.stop().catch(()=>{});setMic(false);return}
   dict.start().then(()=>setMic(true)).catch(e=>{setMic(false);if(e&&e.code==='not_granted'){$('mic').hidden=true;toast('المايك مش مسموح. استخدم مايك الكيبورد.')}})};
-$('mic').onclick=micClick;$('askMic').onclick=micClick;$('trMic').onclick=micClick;
+$('mic').onclick=micClick;$('askMic').onclick=micClick;$('trMic').onclick=micClick;$('chatMic').onclick=micClick;
 
 /* ---------- boot ---------- */
 function subItems(){
@@ -1284,6 +1319,13 @@ $('newCode').onclick=async()=>{if(!db)return;const a=new Uint32Array(1);crypto.g
 
 function start(){
   db.collection('catalog').onSnapshot(s=>{const rows=[];s.docs.sort((a,b)=>a.id.localeCompare(b.id)).forEach(d=>{const x=d.data();if(x&&Array.isArray(x.rows))for(const r of x.rows)rows.push(String(r).split('\t'))});setCatalog(rows);if($('catInfo'))$('catInfo').textContent=rows.length?`الدليل فيه ${rows.length.toLocaleString('en-US')} صنف في ${new Set(rows.map(r=>r[2])).size} مجموعة.`:'لسه مفيش دليل أصناف.'},()=>{});
+  const since=Date.now()-30*864e5;
+  db.collection('chat',['t','>',since]).onSnapshot(s=>{const old=chat.length,lastT=chat.length?chat[chat.length-1].t:0;
+    chat=s.docs.map(d=>({id:d.id,...d.data(),pend:false})).sort((a,b)=>(a.t||0)-(b.t||0));
+    if(s.metadata&&s.metadata.hasPendingWrites)chat.forEach(m=>{if(m.uid===me&&m.t>lastT)m.pend=true});
+    const fresh=chat.filter(m=>m.t>lastT&&m.uid!==me);
+    if(old&&fresh.length&&$('vChat').hidden){const m=fresh[fresh.length-1];toast(`💬 ${m.name}: ${String(m.text).slice(0,60)}`);try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
+    renderChat(false)},()=>{});
   db.collection('barcodes').onSnapshot(s=>{barcodes={};s.docs.forEach(d=>{const x=d.data();if(x&&x.code)barcodes[x.code]=x})},()=>{});
   let creating=false;
   const to=setTimeout(()=>sync('err','التحميل بطيء… اتأكد من النت'),10000);
@@ -1322,9 +1364,10 @@ function start(){
 })();
 (async()=>{sample=await claude.use('sample')})();
 (async()=>{downloads=await claude.use('downloads');if(!downloads){$('xls').hidden=true;$('gXls').hidden=true;$('trXls').hidden=true}})();
-(async()=>{dict=await claude.use('dictation');if(!dict)return;$('mic').hidden=false;$('askMic').hidden=false;$('trMic').hidden=false;
-  dict.onPartial(({text})=>{if(!$('vGroup').hidden)$('askBox').value=text;else $('live').textContent=(sbuf.join(' ')+' '+text).trim()});
+(async()=>{dict=await claude.use('dictation');if(!dict)return;$('mic').hidden=false;$('chatMic').hidden=false;$('askMic').hidden=false;$('trMic').hidden=false;
+  dict.onPartial(({text})=>{if(!$('vChat').hidden)return;if(!$('vGroup').hidden)$('askBox').value=text;else $('live').textContent=(sbuf.join(' ')+' '+text).trim()});
   dict.onFinal(({text,alts})=>{
+    if(!$('vChat').hidden){const v=$('chatTxt').value.trim();$('chatTxt').value=(v?v+' ':'')+text;dict.stop().catch(()=>{});setMic(false);return}
     if(!$('vGroup').hidden){$('askBox').value=text;ask(text);return}
     if(!$('vTr').hidden){const pk=pickAlt([text,...(alts||[])]);$('trLine').value=pk;addLine(pk);return}
     const pick=pickAlt([text,...(alts||[])]);const n=norm(pick).replace(/[.،,!؟?]/g,'').trim();

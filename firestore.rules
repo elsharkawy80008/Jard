@@ -89,6 +89,14 @@ service cloud.firestore {
       allow read: if approved();
       allow write: if approved() && (me(uid) || owner());
     }
+    // الدردشة: أي حد متوافق عليه يقرا ويكتب باسمه، ويمسح رسايله (وصاحب التطبيق يمسح أي رسالة)
+    match /chat/{id} {
+      allow read: if approved();
+      allow create: if approved() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+        && request.resource.data.t is number && request.resource.data.keys().hasOnly(['uid','name','text','t']);
+      allow delete: if owner() || (approved() && resource.data.uid == request.auth.uid);
+    }
     match /meta/{m} { allow read: if approved(); allow write: if owner(); }
     // فودافون كاش: لصاحب التطبيق بس
     match /vc_days/{d} { allow read, write: if owner(); }

@@ -220,6 +220,7 @@ tfoot td{font-weight:700;background:var(--steel)}
         <div><label for="ef-job">الوظيفة</label><input id="ef-job"></div>
         <div><label for="ef-phone">التليفون</label><input id="ef-phone" inputmode="tel"></div>
         <div><label for="ef-email">إيميل جوجل (لبصمة الموبايل)</label><input id="ef-email" type="email" dir="ltr" placeholder="name@gmail.com"></div>
+        <div><label for="ef-mgr">مدير فرع؟</label><select id="ef-mgr"></select></div>
         <div><label for="ef-hire">تاريخ التعيين</label><input id="ef-hire" type="date"></div>
         <div><label for="ef-salary">المرتب الأساسي الشهري</label><input id="ef-salary" type="number" step="0.01" inputmode="decimal"></div>
         <div><label for="ef-allow">بدلات ثابتة شهرياً</label><input id="ef-allow" type="number" step="0.01" inputmode="decimal"></div>
@@ -353,9 +354,9 @@ tfoot td{font-weight:700;background:var(--steel)}
   </div>
   <div class="panel" id="mgrPanel">
     <h3>مديرين الفروع</h3>
-    <p style="margin:0 0 8px">مدير الفرع بيفتح أبلكيشن «بصمة الشرقاوي» بحسابه، ويقدر يحدد مكان فرعه ويضيف الناس اللي شغالة معاه. مبيشوفش مرتبات ولا أي فرع تاني.</p>
+    <p style="margin:0 0 8px">اختار موظف من الشغالين وخليه مدير فرع (أو من صفحة الموظف نفسه ← «مدير فرع؟»). مدير الفرع بيفتح أبلكيشن «بصمة الشرقاوي» بحسابه، ويقدر يحدد مكان فرعه ويضيف الناس اللي شغالة معاه. مبيشوفش مرتبات ولا أي فرع تاني.</p>
     <form id="mgrForm"><div class="grid">
-      <div><label for="mg-name">اسم المدير</label><input id="mg-name"></div>
+      <div><label for="mg-emp">الموظف</label><select id="mg-emp"></select></div>
       <div><label for="mg-email">إيميل جوجل بتاعه</label><input id="mg-email" type="email" dir="ltr" placeholder="name@gmail.com"></div>
       <div><label for="mg-site">الفرع</label><select id="mg-site"></select></div>
       <div id="mg-bwrap"><label for="mg-branch">اسم الفرع الجديد</label><input id="mg-branch" placeholder="فرع السوق"></div>
@@ -535,14 +536,25 @@ let rosterT=0;function syncRoster(){if(!S.ready||S.roster==null)return;clearTime
   for(const e of Object.values(S.emps)){const r={name:e.name||'',code:String(e.code||''),job:e.job||'',active:e.active!==false},o=S.roster[e.id];
     if(!o||o.name!==r.name||o.code!==r.code||o.job!==r.job||o.active!==r.active)await db.doc('hr_roster/'+e.id).set(r)}
   for(const id of Object.keys(S.roster))if(!S.emps[id])await db.doc('hr_roster/'+id).delete()}catch(err){}},1500)}
-function rMgr(){const b=$('#mgrRows');if(!b)return;const sel=$('#mg-site');if(sel&&document.activeElement!==sel){const v=sel.value;
-    sel.innerHTML='<option value="">+ فرع جديد (المدير يحدد مكانه)</option>'+Object.entries(S.sites).map(([id,x])=>`<option value="${esc(id)}">${esc(x.name)}</option>`).join('');sel.value=v}
+function fillMgrSel(sel,none){const v=sel.value;sel.innerHTML=(none?'<option value="">لأ — موظف عادي</option>':'<option value="">+ فرع جديد (المدير يحدد مكانه)</option>')+Object.entries(S.sites).map(([id,x])=>`<option value="${esc(id)}">${none?'أيوه — مدير ':''}${esc(x.name)}</option>`).join('');sel.value=v}
+async function syncMgr(e,site){try{
+  for(const[m,x]of Object.entries(S.mgrs))if(x.emp===e.id&&(m!==e.email||!site))await db.doc('hr_managers/'+m).delete();
+  if(site){if(!e.email){toast('عشان يبقى مدير فرع لازم تكتب إيميل جوجل بتاعه',true);return}
+    await db.doc('hr_managers/'+e.email).set({name:e.name,site,emp:e.id,job:e.job||''});
+    if(e.active!==false)await db.doc('hr_staff/'+e.email).set({emp:e.id,code:e.code||'',name:e.name,job:e.job||'',site})}}catch(err){toast('صلاحية المدير متحفظتش: '+err.message,true)}}
+function rMgr(){const b=$('#mgrRows');if(!b)return;const sel=$('#mg-site');if(sel&&document.activeElement!==sel)fillMgrSel(sel,false);
+  const es=$('#mg-emp');if(es&&document.activeElement!==es){const v=es.value;es.innerHTML='<option value="">اختار الموظف…</option>'+empList().map(e=>`<option value="${esc(e.id)}">${esc(e.name)}${e.code?' — '+esc(e.code):''}${e.job?' · '+esc(e.job):''}</option>`).join('');es.value=v}
   const L=Object.entries(S.mgrs),cnt=id=>Object.values(S.staff).filter(x=>x.site===id).length;
-  b.innerHTML=L.length?L.map(([m,x])=>`<tr><td><b>${esc(x.name)}</b><br><small dir="ltr">${esc(m)}</small></td><td>${esc(S.sites[x.site]?.name||'—')}${S.sites[x.site]&&!S.sites[x.site].lat?'<br><small class="mut">لسه المكان متحددش</small>':''}</td><td class="n">${cnt(x.site)}</td><td><button class="btn ghost" type="button" data-mdel="${esc(m)}">شيل الصلاحية</button></td></tr>`).join(''):'<tr><td colspan="4" class="mut">مفيش مديرين فروع لسه.</td></tr>'}
-$('#mgrForm').onsubmit=async ev=>{ev.preventDefault();const name=$('#mg-name').value.trim(),mail=$('#mg-email').value.trim().toLowerCase();let site=$('#mg-site').value;
-  if(!name||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){toast('اكتب الاسم وإيميل جوجل صح',true);return}
+  b.innerHTML=L.length?L.map(([m,x])=>`<tr><td><b>${esc(S.emps[x.emp]?.name||x.name)}</b>${S.emps[x.emp]?.job?' · '+esc(S.emps[x.emp].job):''}<br><small dir="ltr">${esc(m)}</small></td><td>${esc(S.sites[x.site]?.name||'—')}${S.sites[x.site]&&!S.sites[x.site].lat?'<br><small class="mut">لسه المكان متحددش</small>':''}</td><td class="n">${cnt(x.site)}</td><td><button class="btn ghost" type="button" data-mdel="${esc(m)}">شيل الصلاحية</button></td></tr>`).join(''):'<tr><td colspan="4" class="mut">مفيش مديرين فروع لسه.</td></tr>'}
+$('#mg-emp').onchange=()=>{const e=S.emps[$('#mg-emp').value];if(!e)return;const m=e.email||(Object.entries(S.staff).find(([,x])=>x.emp===e.id)||[''])[0];$('#mg-email').value=m||'';if(!m)$('#mg-email').focus()};
+$('#mgrForm').onsubmit=async ev=>{ev.preventDefault();const emp=S.emps[$('#mg-emp').value],mail=$('#mg-email').value.trim().toLowerCase();let site=$('#mg-site').value;
+  if(!emp){toast('اختار الموظف',true);return}if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){toast('اكتب إيميل جوجل بتاعه صح',true);return}const name=emp.name;
   try{if(!site){const bn=$('#mg-branch').value.trim();if(!bn){toast('اكتب اسم الفرع الجديد',true);return}site=uid();const x={name:bn,lat:0,lng:0,r:100};S.sites[site]=x;await put('sites/'+site,x)}
-    await db.doc('hr_managers/'+mail).set({name,site});$('#mgrForm').reset();toast('بقى مدير '+(S.sites[site]?.name||'الفرع'))}catch(err){toast('الحفظ فشل: '+err.message,true)}};
+    for(const[m,x]of Object.entries(S.mgrs))if(x.emp===emp.id&&m!==mail)await db.doc('hr_managers/'+m).delete();
+    await db.doc('hr_managers/'+mail).set({name,site,emp:emp.id,job:emp.job||''});
+    if(!emp.email){const e2={...emp,email:mail};S.emps[emp.id]=e2;await put('employees/'+emp.id,e2)}
+    await db.doc('hr_staff/'+mail).set({emp:emp.id,code:emp.code||'',name:emp.name,job:emp.job||'',site});
+    $('#mgrForm').reset();$('#mg-bwrap').hidden=false;toast('بقى مدير '+(S.sites[site]?.name||'الفرع'))}catch(err){toast('الحفظ فشل: '+err.message,true)}};
 $('#mg-site').onchange=()=>{$('#mg-bwrap').hidden=!!$('#mg-site').value};
 $('#mgrRows').onclick=async e=>{const b=e.target.closest('[data-mdel]');if(!b)return;if(!await ask('تشيل صلاحية مدير الفرع من الحساب ده؟ الموظفين المربوطين هيفضلوا زي ما هم.'))return;try{await db.doc('hr_managers/'+b.dataset.mdel).delete()}catch(err){toast(err.message,true)}};
 function rSites(){const b=$('#siteRows');if(!b)return;const L=Object.entries(S.sites);
@@ -663,6 +675,7 @@ function openEmp(e){V.editEmp=e?e.id:null;$('#empFormBox').hidden=false;$('#empF
   const f={name:'',code:'',job:'',phone:'',hire:'',salary:'',allow:'',fixed:'',start:'09:00',end:'17:00',off:[5],active:true,...(e||{})};
   for(const k of['name','code','job','phone','email','hire','salary','allow','fixed','start','end'])$('#ef-'+k).value=f[k]??'';
   if(!f.email&&f.id){const m=Object.entries(S.staff).find(([,x])=>x.emp===f.id);if(m)$('#ef-email').value=m[0]}
+  fillMgrSel($('#ef-mgr'),true);const mm=f.id&&Object.values(S.mgrs).find(x=>x.emp===f.id);$('#ef-mgr').value=mm?mm.site:'';
   WD.forEach((_,i)=>$('#ef-off-'+i).checked=(f.off||[]).map(Number).includes(i));$('#ef-active').checked=f.active!==false;
   $('#empFormBox').scrollIntoView({behavior:'smooth',block:'start'});$('#ef-name').focus()}
 $('#empNew').onclick=()=>openEmp(null);
@@ -676,7 +689,7 @@ $('#empForm').onsubmit=async ev=>{ev.preventDefault();
   const e={...(S.emps[id]||{}),id,name:$('#ef-name').value.trim(),code,job:$('#ef-job').value.trim(),phone:$('#ef-phone').value.trim(),email:$('#ef-email').value.trim().toLowerCase(),hire:$('#ef-hire').value,salary:num($('#ef-salary').value),allow:num($('#ef-allow').value),fixed:num($('#ef-fixed').value),start:$('#ef-start').value||'09:00',end:$('#ef-end').value||'17:00',off:WD.map((_,i)=>i).filter(i=>$('#ef-off-'+i).checked),active:$('#ef-active').checked};
   if(!e.name){toast('اكتب اسم الموظف',true);return}
   const oldMail=(S.emps[id]||{}).email||'';
-  try{S.emps[id]=e;await put('employees/'+id,e);await syncStaff(e,oldMail);toast('تم حفظ '+e.name);$('#empFormBox').hidden=true;V.editEmp=null;$('#empForm').reset();render()}catch(err){toast('الحفظ فشل: '+err.message,true)}};
+  try{S.emps[id]=e;await put('employees/'+id,e);await syncStaff(e,oldMail);await syncMgr(e,$('#ef-mgr').value);toast('تم حفظ '+e.name);$('#empFormBox').hidden=true;V.editEmp=null;$('#empForm').reset();render()}catch(err){toast('الحفظ فشل: '+err.message,true)}};
 $('#empDel').onclick=async()=>{const e=S.emps[V.editEmp];if(!e)return;if(!await ask(`حذف ${e.name} نهائياً مع كل حضوره وحوافزه؟ لو عايز توقفه بس، شيل علامة "شغال حالياً".`))return;
   try{for(const[k,a]of Object.entries(S.att))if(a.emp===e.id){await del('att/'+k);delete S.att[k]}
     for(const[k,a]of Object.entries(S.adj))if(a.emp===e.id){await del('adj/'+k);delete S.adj[k]}

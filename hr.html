@@ -27,6 +27,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 #gate{display:none}body.locked #gate{display:grid;position:fixed;inset:0;z-index:99;place-items:center;background:var(--bg);padding:20px}body.locked>*:not(#gate):not(svg):not(script){display:none!important}
 #gate .gbox{text-align:center;max-width:360px}#gate button{margin-top:12px;background:#BF935B;color:#173537;border:0;border-radius:8px;padding:12px 22px;font-weight:700;cursor:pointer;min-height:48px}
+.dayp{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:14px;padding:2px 8px;background:var(--panel)}.dayp:has(input:checked){background:var(--gold);border-color:var(--gold);color:#173537;font-weight:700}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -113,7 +114,7 @@ nav a.on{color:var(--ivory);border-bottom-color:var(--gold);font-weight:600}
 <header>
   <div class="hd"><div class="brandbox"><svg class="mark" viewBox="150 131 203 448" role="img" aria-label="شعار مجموعة الشرقاوي"><use href="#lgsym" width="501.84" height="772.64"/></svg><div><h1 id="co">مجموعة الشرقاوي للمفروشات</h1><small>EL SHARKAWY GROUP · HR</small></div></div><span class="sync"><span class="dot" id="dot"></span><span id="syncTxt">جاري التحميل…</span></span></div>
   <nav id="nav">
-    <a href="#home">النهارده</a><a href="#employees">الموظفين</a><a href="#attendance">الحضور</a><a href="#adjust">حوافز وجزاءات</a><a href="#loans">السلف</a><a href="#payroll">المرتبات</a><a href="#holidays">الإجازات الرسمية</a><a href="#device">جهاز البصمة</a><a href="#setup">الإعدادات</a>
+    <a href="#home">النهارده</a><a href="#employees">الموظفين</a><a href="#shifts">المواعيد</a><a href="#attendance">الحضور</a><a href="#adjust">حوافز وجزاءات</a><a href="#loans">السلف</a><a href="#payroll">المرتبات</a><a href="#holidays">الإجازات الرسمية</a><a href="#device">جهاز البصمة</a><a href="#setup">الإعدادات</a>
   </nav>
 </header>
 
@@ -241,6 +242,21 @@ tfoot td{font-weight:700;background:var(--steel)}
   <div class="tw"><table class="stack"><thead><tr><th>التاريخ</th><th>الموظف</th><th>النوع</th><th>القيمة</th><th>ملاحظة</th><th></th></tr></thead><tbody id="adjRows"></tbody></table></div>
 </section>
 
+<section id="v-shifts">
+  <div class="bar"><h2>مواعيد الحضور والانصراف</h2></div>
+  <div class="panel">
+    <h3>تطبيق ميعاد على أكتر من موظف</h3>
+    <div class="grid">
+      <div><label for="sh-start">الحضور</label><input type="time" id="sh-start" value="09:00"></div>
+      <div><label for="sh-end">الانصراف</label><input type="time" id="sh-end" value="21:00"></div>
+      <div><label>أيام الراحة</label><div id="sh-off" class="tools" style="gap:6px"></div></div>
+    </div>
+    <div class="tools" style="margin-top:10px"><button class="btn" id="shApply" type="button">طبّق على المختارين</button><button class="btn ghost" id="shAll" type="button">اختار الكل</button><button class="btn ghost" id="shNone" type="button">الغي الاختيار</button>
+      <select id="shBy" style="width:auto"><option value="">اختار مجموعة…</option></select></div>
+    <p class="help">علّم على الموظفين من الجدول تحت (أو اختار مجموعة)، وبعدين «طبّق». ولو عايز تعدّل موظف واحد، غيّر مواعيده في السطر بتاعه وهتتحفظ لوحدها. الوردية اللي بتعدّي نص الليل (زي 8 م لـ 4 ص) بتتحسب صح.</p>
+  </div>
+  <div class="tw"><table class="stack"><thead><tr><th></th><th>الموظف</th><th>الحضور</th><th>الانصراف</th><th>ساعات</th><th>أيام الراحة</th></tr></thead><tbody id="shRows"></tbody></table></div>
+</section>
 <section id="v-loans">
   <div class="bar"><h2>السلف بالتقسيط</h2></div>
   <div class="panel">
@@ -443,6 +459,34 @@ function compute(e,ym){
   for(const k in M)M[k]=Math.round(M[k]*100)/100;
   return{e,T,M,days,adj,ym,loans}}
 
+/* ---------- shifts ---------- */
+const shSel=new Set();
+const offBoxes=(cls,sel,id)=>WD.map((d,i)=>`<label class="chk dayp" style="margin:0;white-space:nowrap"><input type="checkbox" class="${cls}" data-d="${i}"${id?` data-e="${esc(id)}"`:''}${sel.includes(i)?' checked':''} style="width:auto;min-height:0"> ${d.replace('ال','')}</label>`).join(' ');
+const hrs=e=>{let m=tmin(e.end||'17:00')-tmin(e.start||'09:00');if(m<=0)m+=1440;return(m/60).toFixed(m%60?1:0)};
+function rShifts(){if(!$('#sh-off').innerHTML)$('#sh-off').innerHTML=offBoxes('shd',[5]);
+  const groups=[...new Set(empList().flatMap(e=>[e.dept&&'الإدارة: '+e.dept,e.branch&&'الفرع: '+e.branch,e.job&&'الوظيفة: '+e.job]).filter(Boolean))].sort();
+  $('#shBy').innerHTML='<option value="">اختار مجموعة…</option>'+groups.map(g=>`<option>${esc(g)}</option>`).join('');
+  $('#shRows').innerHTML=empList().map(e=>`<tr><td><input type="checkbox" class="shs" data-e="${esc(e.id)}"${shSel.has(e.id)?' checked':''} style="width:auto;min-height:0" aria-label="اختار ${esc(e.name)}"></td>
+    <td><b>${esc(e.name)}</b><div class="mut" style="font-size:13px">${esc([e.code&&'كود '+e.code,e.job,e.branch].filter(Boolean).join(' · '))}</div></td>
+    <td><input type="time" class="sht" data-e="${esc(e.id)}" data-k="start" value="${esc(e.start||'09:00')}" style="width:auto"></td>
+    <td><input type="time" class="sht" data-e="${esc(e.id)}" data-k="end" value="${esc(e.end||'17:00')}" style="width:auto"></td>
+    <td class="n">${hrs(e)}${isNight(e)?' <span class="tag">ليلي</span>':''}</td>
+    <td><div class="tools" style="gap:4px">${offBoxes('sho',e.off||[],e.id)}</div></td></tr>`).join('')||'<tr><td colspan="6" class="mut">مفيش موظفين.</td></tr>'}
+async function saveEmp(e){S.emps[e.id]=e;await put('employees/'+e.id,e)}
+$('#shRows').addEventListener('change',async ev=>{const t=ev.target,e=S.emps[t.dataset.e];if(!e)return;
+  if(t.classList.contains('shs')){t.checked?shSel.add(e.id):shSel.delete(e.id);return}
+  try{if(t.classList.contains('sht')){if(!t.value)return;await saveEmp({...e,[t.dataset.k]:t.value})}
+    if(t.classList.contains('sho')){const o=new Set(e.off||[]);t.checked?o.add(+t.dataset.d):o.delete(+t.dataset.d);await saveEmp({...e,off:[...o].sort()})}
+    toast('اتحفظ');rShifts()}catch(err){toast('الحفظ فشل: '+err.message,true)}});
+$('#shAll').onclick=()=>{empList().forEach(e=>shSel.add(e.id));rShifts()};
+$('#shNone').onclick=()=>{shSel.clear();rShifts()};
+$('#shBy').onchange=()=>{const v=$('#shBy').value;if(!v)return;const[k,val]=v.split(': ');const f={'الإدارة':'dept','الفرع':'branch','الوظيفة':'job'}[k];shSel.clear();empList().filter(e=>e[f]===val).forEach(e=>shSel.add(e.id));rShifts()};
+$('#shApply').onclick=async()=>{if(!shSel.size){toast('اختار موظفين الأول',true);return}
+  const st=$('#sh-start').value,en=$('#sh-end').value,off=[...document.querySelectorAll('.shd:checked')].map(x=>+x.dataset.d);
+  if(!st||!en){toast('اكتب الحضور والانصراف',true);return}
+  if(!await ask(`يطبّق الحضور ${st} والانصراف ${en} والراحة (${off.map(i=>WD[i]).join('، ')||'مفيش'}) على ${shSel.size} موظف؟`))return;
+  try{for(const id of shSel){const e=S.emps[id];if(e)await saveEmp({...e,start:st,end:en,off})}toast(`اتطبّق على ${shSel.size} موظف`);shSel.clear();rShifts()}catch(err){toast('الحفظ فشل: '+err.message,true)}};
+
 /* ---------- loans: monthly installments ---------- */
 const ymAdd=(ym,n)=>{let[y,m]=ym.split('-').map(Number);m+=n;y+=Math.floor((m-1)/12);m=((m-1)%12+12)%12+1;return y+'-'+String(m).padStart(2,'0')};
 function loanAt(l,ym){/* {paid before ym, this month's installment, left after} */
@@ -473,9 +517,9 @@ $('#loanRows').onclick=async e=>{const d=e.target.closest('[data-ldel]'),k=e.tar
 
 /* ---------- render: header & nav ---------- */
 function renderHeader(){$('#co').textContent=S.cfg.company||'مجموعة الشرقاوي للمفروشات';document.title=(S.cfg.company||'')+' — شؤون العاملين'}
-const VIEWS=['home','employees','attendance','adjust','loans','payroll','holidays','device','setup'];
+const VIEWS=['home','employees','shifts','attendance','adjust','loans','payroll','holidays','device','setup'];
 function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v='home';document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));render()}
-function render(){renderHeader();const v=(location.hash.slice(1))||'home';({home:rHome,employees:rEmps,attendance:rAtt,adjust:rAdj,loans:rLoans,payroll:rPay,holidays:rHol,device:rDev,setup:rCfg}[v]||rHome)()}
+function render(){renderHeader();const v=(location.hash.slice(1))||'home';({home:rHome,employees:rEmps,shifts:rShifts,attendance:rAtt,adjust:rAdj,loans:rLoans,payroll:rPay,holidays:rHol,device:rDev,setup:rCfg}[v]||rHome)()}
 
 /* ---------- home ---------- */
 function rHome(){

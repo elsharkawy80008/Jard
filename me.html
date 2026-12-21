@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Cairo:wght@400;600;700;800&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
 <script>window.__fbReady=new Promise(r=>window.__fbResolve=r);window.claude={use:n=>window.__fbReady.then(f=>f(n))};</script>
 <script type="module" src="fb.js"></script>
+<script src="chime.js"></script>
 <style>
 :root{--brand:#173537;--wine:#6B1D2A;--gold:#BF935B;--gold2:#D6A869;--sand:#D9D6B9;--ivory:#F5F1E6;--lg-sub:#D9D6B9;--lg-ink:#F5F1E6}
 *{box-sizing:border-box}
@@ -142,7 +143,7 @@ main.chatting>:not(#tabs):not(#chat){display:none!important}
   <section id="chat" hidden aria-label="دردشة الشركة">
     <div id="cl" aria-live="polite"><div class="mut">بيحمّل…</div></div>
     <form id="cf" autocomplete="off"><label class="ib" aria-label="صورة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><input type="file" id="cFile" accept="image/*" hidden></label><textarea id="cTx" rows="1" maxlength="1000" placeholder="اكتب رسالة…" aria-label="الرسالة"></textarea><button class="ib go" type="submit" aria-label="إرسال"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button></form>
-    <div class="mut">الرسايل بتظهر لكل موظفين الشركة وفريق الجرد. بيظهر آخر 30 يوم.</div>
+    <div class="mut" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>الرسايل بتظهر لكل موظفين الشركة وفريق الجرد. بيظهر آخر 30 يوم.</span><button class="btn" type="button" id="cSnd" style="font-size:13px;padding:6px 10px;white-space:nowrap"></button></div>
     <div id="pv" hidden role="dialog"><img id="pvI" alt=""><button class="btn gold" id="pvX" type="button">قفل</button></div>
   </section>
   <div class="card" id="mgr" hidden>
@@ -222,7 +223,7 @@ $('go').onclick=async()=>{if(busy)return;const last=mine.reduce((m,p)=>Math.max(
     else say('ماتسجلش، اتأكد من النت وجرّب تاني.','err')}
   finally{busy=false;$('go').disabled=false}};
 /* ---------- company chat (shared with the inventory app) ---------- */
-let CH=[],uidMe='',myName='',cSeen=+localStorage.cSeen||0,inChat=false,shown='';
+let chLoaded=false,CH=[],uidMe='',myName='',cSeen=+localStorage.cSeen||0,inChat=false,shown='';
 const cEsc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function tab(c){inChat=c;$('tP').classList.toggle('on',!c);$('tC').classList.toggle('on',c);$('chat').hidden=!c;document.querySelector('main').classList.toggle('chatting',c);if(c)rChat(true)}
 function rChat(scroll){const L=$('cl');if(inChat&&CH.length&&document.visibilityState==='visible'){cSeen=Math.max(cSeen,CH[CH.length-1].t||0);localStorage.cSeen=cSeen}
@@ -239,7 +240,12 @@ async function shrink(f){const src=URL.createObjectURL(f);try{const im=await new
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function startChat(u,name){uidMe=u.uid;myName=name||u.displayName||'';$('tabs').hidden=false;
   $('tP').onclick=()=>tab(false);$('tC').onclick=()=>tab(true);
-  db.collection('chat',['t','>',Date.now()-30*864e5]).onSnapshot(q=>{CH=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.t||0)-(b.t||0));rChat(false)},()=>{$('cl').innerHTML='<div class="mut" style="margin:auto">الدردشة مش متاحة دلوقتي.</div>'});
+  chatAlert.button($('cSnd'));if(location.hash==='#chat')setTimeout(()=>tab(true),0);
+  db.collection('chat',['t','>',Date.now()-30*864e5]).onSnapshot(q=>{const lastT=CH.length?CH[CH.length-1].t:0,first=!chLoaded;chLoaded=true;
+    CH=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.t||0)-(b.t||0));
+    const fresh=first?[]:CH.filter(m=>m.t>lastT&&m.uid!==uidMe);
+    if(fresh.length&&!(inChat&&document.visibilityState==='visible'&&document.hasFocus())){const m=fresh[fresh.length-1];chatAlert.ding();chatAlert.notify('💬 '+(m.name||'رسالة جديدة'),m.text?String(m.text).slice(0,90):'📷 صورة','bassma-192.png',()=>tab(true))}
+    rChat(false)},()=>{$('cl').innerHTML='<div class="mut" style="margin:auto">الدردشة مش متاحة دلوقتي.</div>'});
   $('cf').onsubmit=e=>{e.preventDefault();const t=$('cTx').value.trim();if(!t)return;const id=nid();
     db.doc('chat/'+id).set({uid:uidMe,name:myName,text:t.slice(0,1000),t:Date.now()}).catch(()=>alert('الرسالة ماتبعتتش. اتأكد من النت.'));$('cTx').value='';$('cTx').style.height='';rChat(true)};
   $('cTx').oninput=e=>{e.target.style.height='';e.target.style.height=Math.min(120,e.target.scrollHeight)+'px'};
@@ -263,8 +269,8 @@ async function enablePush(ask){
   let sub=await reg.pushManager.getSubscription();
   if(sub&&sub.options&&sub.options.applicationServerKey&&b64u(sub.options.applicationServerKey)!==key){await sub.unsubscribe();sub=null}
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(key)});
-  const j=sub.toJSON(),sig=j.endpoint+'|'+me;
-  if(localStorage.pushSig!==sig||Date.now()-(+localStorage.pushT||0)>7*864e5){await db.doc('hr_push/'+me).save({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,t:Date.now()});localStorage.pushSig=sig;localStorage.pushT=Date.now()}
+  const j=sub.toJSON(),sig=j.endpoint+'|'+me+'|'+uidMe;
+  if(localStorage.pushSig!==sig||Date.now()-(+localStorage.pushT||0)>7*864e5){await db.doc('hr_push/'+me).save({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,uid:uidMe||'',t:Date.now()});localStorage.pushSig=sig;localStorage.pushT=Date.now()}
   return 'ok'}
 async function rNotif(ask){const n=$('notif');let r;try{r=await enablePush(ask)}catch(e){r='err'}
   n.hidden=r==='ok'||r==='nokey'||r==='nosupport';$('notifGo').hidden=r!=='ask'&&r!=='err';
@@ -333,7 +339,7 @@ function startMgr(m){M=m;
   $('inBtn').onclick=()=>fbAuth.signIn().catch(()=>say('الدخول متمش.','err'));
   $('out1').onclick=$('out2').onclick=()=>fbAuth.signOut().then(()=>location.reload());
   fbAuth.onUser(async u=>{if(!u){show('signin');return}
-    me=(u.email||'').toLowerCase();$('myMail').textContent=me;
+    me=(u.email||'').toLowerCase();$('myMail').textContent=me;uidMe=u.uid;
     const boss=(fbAuth.owners||[]).map(x=>x.toLowerCase()).includes(me);
     if(boss&&!$('bossBar')){const d=document.createElement('div');d.id='bossBar';d.className='card';d.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between';
       d.innerHTML='<b>المدير العام</b><span style="display:flex;gap:8px"><a class="btn" href="hr.html#device">شؤون العاملين</a><a class="btn" href="index.html">الجرد</a></span>';document.querySelector('main').prepend(d)}

@@ -205,7 +205,7 @@ service cloud.firestore {
       allow read: if owner();
       allow write: if vEmail() && myEmail() == email
         && (owner() || mgr() || exists(/databases/$(db)/documents/hr_staff/$(myEmail())))
-        && request.resource.data.keys().hasOnly(['endpoint','p256dh','auth','t'])
+        && request.resource.data.keys().hasOnly(['endpoint','p256dh','auth','uid','chat','t'])
         && request.resource.data.endpoint is string && request.resource.data.endpoint.matches('https://.*');
       allow delete: if owner() || (vEmail() && myEmail() == email);
     }

@@ -29,6 +29,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-vis
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .btn:not(.gold):not(.ghost):not(.del){background:#2B4C4E}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script src="chime.js"></script>
 </head>
 <body class="locked">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="lgsym" viewBox="0 0 501.84 772.64">
@@ -392,7 +393,7 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
   <div class="box"><div class="bar" style="margin:0 0 6px"><h3 style="margin:0">سجل التحويلات</h3><button class="btn ghost" id="trXls" type="button">تنزيل Excel</button></div><div id="trList"><div class="empty">لسه مفيش تحويلات.</div></div></div>
 </section>
 <section id="vChat" hidden aria-label="الدردشة">
-  <h2>دردشة الفريق</h2>
+  <h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">دردشة الفريق <button class="btn" type="button" id="chatSnd" style="font-size:14px;padding:6px 12px"></button></h2>
   <div class="box chatbox"><div id="chatList" aria-live="polite"><div class="empty">بيحمّل…</div></div>
     <form id="chatForm" class="row chatin" autocomplete="off"><label class="mic" id="chatPic" aria-label="صورة من الكاميرا أو المعرض" style="cursor:pointer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><input type="file" id="chatFile" accept="image/*" hidden></label><textarea id="chatTxt" rows="1" maxlength="1000" placeholder="اكتب رسالة…" aria-label="رسالة"></textarea><button class="mic" id="chatMic" type="button" hidden aria-label="اتكلم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="btn gold" type="submit">ابعت</button></form>
     <p class="hint" style="color:var(--mut);margin:6px 0 0">الرسايل بتظهر لكل اللي شغالين على البرنامج. بيظهر آخر 30 يوم. زرار الكاميرا بيصوّر أو يختار صورة، واللي مكتوب في الخانة بيتبعت معاها.</p></div>
@@ -920,6 +921,7 @@ function renderChat(scroll){const L=$('chatList');if(!L)return;
     return sep+`<div class="msg${mine?' mine':''}"><div class="who">${esc(m.name||'')}</div>${m.img?`<img class="ci" data-ci="${esc(m.img)}" alt="صورة من ${esc(m.name||'')}"${m.w?` width="${+m.w}" height="${+m.h}"`:''}>`:''}${m.text?`<div class="tx">${esc(m.text)}</div>`:''}<div class="tm">${(mine||isAdmin)?`<button type="button" data-delmsg="${esc(m.id)}">مسح</button>`:''}<span>${d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})}${m.pend?' ⏳':''}</span></div></div>`}).join(''):'<div class="empty">لسه مفيش رسايل. ابدأ إنت.</div>';
   if(scroll||near)L.scrollTop=L.scrollHeight;
   L.querySelectorAll('img[data-ci]').forEach(im=>loadPic(im.dataset.ci).then(u=>{if(u){const k=near||scroll;im.src=u;if(k)im.onload=()=>{L.scrollTop=L.scrollHeight}}}))}
+if(window.chatAlert&&$('chatSnd'))chatAlert.button($('chatSnd'));
 const picCache=new Map();
 function loadPic(id){if(!picCache.has(id))picCache.set(id,db.doc('chatimg/'+id).get().then(d=>d.exists?d.data().data:'').catch(()=>{picCache.delete(id);return''}));return picCache.get(id)}
 /* shrink a photo so it fits in one record (~under 450 KB) */
@@ -1348,11 +1350,14 @@ $('newCode').onclick=async()=>{if(!db)return;const a=new Uint32Array(1);crypto.g
 function start(){
   db.collection('catalog').onSnapshot(s=>{const rows=[];s.docs.sort((a,b)=>a.id.localeCompare(b.id)).forEach(d=>{const x=d.data();if(x&&Array.isArray(x.rows))for(const r of x.rows)rows.push(String(r).split('\t'))});setCatalog(rows);if($('catInfo'))$('catInfo').textContent=rows.length?`الدليل فيه ${rows.length.toLocaleString('en-US')} صنف في ${new Set(rows.map(r=>r[2])).size} مجموعة.`:'لسه مفيش دليل أصناف.'},()=>{});
   const since=Date.now()-30*864e5;
-  db.collection('chat',['t','>',since]).onSnapshot(s=>{const old=chat.length,lastT=chat.length?chat[chat.length-1].t:0;
+  let chLoaded=false;db.collection('chat',['t','>',since]).onSnapshot(s=>{const old=chLoaded,lastT=chat.length?chat[chat.length-1].t:0;chLoaded=true;
     chat=s.docs.map(d=>({id:d.id,...d.data(),pend:false})).sort((a,b)=>(a.t||0)-(b.t||0));
     if(s.metadata&&s.metadata.hasPendingWrites)chat.forEach(m=>{if(m.uid===me&&m.t>lastT)m.pend=true});
     const fresh=chat.filter(m=>m.t>lastT&&m.uid!==me);
-    if(old&&fresh.length&&$('vChat').hidden){const m=fresh[fresh.length-1];toast(`💬 ${m.name}: ${String(m.text).slice(0,60)}`);try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
+    if(old&&fresh.length){const m=fresh[fresh.length-1],txt=m.text?String(m.text).slice(0,90):'📷 صورة';
+      const looking=!$('vChat').hidden&&document.visibilityState==='visible'&&document.hasFocus();
+      if(!looking){window.chatAlert&&chatAlert.ding();window.chatAlert&&chatAlert.notify('💬 '+(m.name||'رسالة جديدة'),txt,'icon-192.png',()=>{location.hash='chat'})}
+      if($('vChat').hidden){toast(`💬 ${m.name}: ${txt.slice(0,60)}`);try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}}
     renderChat(false)},()=>{});
   db.collection('barcodes').onSnapshot(s=>{barcodes={};s.docs.forEach(d=>{const x=d.data();if(x&&x.code)barcodes[x.code]=x})},()=>{});
   let creating=false;

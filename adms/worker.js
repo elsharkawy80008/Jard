@@ -14,7 +14,7 @@
 const DB = "(default)";
 
 export default {
-  async scheduled(ev, env, ctx) { ctx.waitUntil(tick(env, true)); },
+  async scheduled(ev, env, ctx) { ctx.waitUntil(Promise.all([tick(env, true), chatTick(env)])); },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, "");
@@ -22,6 +22,7 @@ export default {
     const text = (body, status = 200) => new Response(body, { status, headers: { "Content-Type": "text/plain" } });
 
     if (ctx && Date.now() - lastTick > 180000) { lastTick = Date.now(); ctx.waitUntil(tick(env).catch(() => {})); }
+    if (ctx && Date.now() - lastChat > 25000) { lastChat = Date.now(); ctx.waitUntil(chatTick(env).catch(() => {})); }
     if (path === "" || path === "/") return text("ZK ADMS receiver — OK");
     if (path === "/presence") { try { return text("presence OK " + JSON.stringify(await tick(env, true))); } catch (e) { return text("presence ERROR: " + (e && e.message || e), 500); } }
     if (env.ALLOWED_SN && sn && sn !== env.ALLOWED_SN) return text("FORBIDDEN", 403);
@@ -384,4 +385,32 @@ async function sendTo(env, v, emails, msg) {
       if (r.status === 404 || r.status === 410) { await removeDoc(env, "hr_push/" + m); delete cache.push[m]; }
     } catch (e) { /* one bad phone must not stop the others */ }
   }
+}
+
+/* ---- chat → push to every phone that turned notifications on (except the sender) ---- */
+let lastChat = 0, pushCache = null;
+const seenChat = new Set();
+async function chatTick(env) {
+  const now = Date.now();
+  const msgs = await query(env, "chat", "t", "GREATER_THAN", now - 5 * 60000);
+  const fresh = Object.entries(msgs).filter(([id]) => !seenChat.has(id));
+  if (!fresh.length) return 0;
+  if (!pushCache || now - pushCache.t > 10 * 60000) pushCache = { t: now, subs: await listCol(env, "hr_push") };
+  const v = await vapidKeys(env);
+  let n = 0;
+  for (const [id, m] of fresh.sort((a, b) => a[1].t - b[1].t)) {
+    seenChat.add(id);
+    if (!(await createOnce(env, "hr_secret/c_" + id, { t: now }))) continue;   // another run already sent it
+    const msg = { title: "💬 " + (m.name || "رسالة جديدة"), body: m.text ? String(m.text).slice(0, 120) : "📷 صورة", url: "me.html#chat", tag: "chat", chat: true };
+    for (const [mail, sub] of Object.entries(pushCache.subs)) {
+      if (!sub.endpoint || sub.chat === false || (sub.uid && sub.uid === m.uid)) continue;
+      try {
+        const r = await fetch(sub.endpoint, { method: "POST", body: await encrypt(JSON.stringify(msg), sub.p256dh, sub.auth), headers: {
+          Authorization: await vapidAuth(sub.endpoint, v), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "3600", Urgency: "normal" } });
+        if (r.status === 404 || r.status === 410) { await removeDoc(env, "hr_push/" + mail); delete pushCache.subs[mail]; }
+      } catch (e) {}
+    }
+    n++;
+  }
+  return n;
 }

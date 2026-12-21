@@ -39,6 +39,14 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
 .ppl li{gap:8px}.ppl small{display:block;color:#4A5B5C;font-weight:400}.ppl button{border:0;background:none;color:#6B1D2A;font:700 22px Cairo;padding:0 6px}
 .btn.full{width:100%;margin-top:10px}
 main.chatting>:not(#tabs):not(#chat){display:none!important}
+main.tripping>:not(#tabs):not(#trip){display:none!important}
+#trip{display:flex;flex-direction:column;gap:12px}#trip[hidden]{display:none}
+.tk{display:flex;gap:10px}.tk button{flex:1;min-height:90px;border:0;border-radius:18px;font:800 20px Cairo;color:var(--ivory);background:var(--brand)}.tk button.dl{background:var(--wine)}
+#tf label{display:block;font-size:13px;color:#4A5B5C;margin-top:10px}#tf input,#tf textarea{width:100%;box-sizing:border-box;border:1px solid #D5CCB4;border-radius:10px;padding:10px 12px;font:600 16px Cairo;background:#fff;color:var(--brand)}
+#tfPh{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}#tfPh img{width:84px;height:84px;object-fit:cover;border-radius:10px}
+.phb{display:flex;align-items:center;justify-content:center;width:84px;height:84px;border:2px dashed var(--gold);border-radius:10px;font-size:28px;cursor:pointer}
+#sig{width:100%;height:180px;background:#fff;border:2px solid var(--gold);border-radius:12px;touch-action:none;display:block}
+.trl li{align-items:flex-start}.trl small{display:block;color:#4A5B5C;font-weight:400}.trl img{width:44px;height:44px;object-fit:cover;border-radius:8px;margin-inline-start:4px}
 #chk{background:var(--wine);color:#fff;border:0;text-align:center}#chk b{font-size:22px}#chk .cd{font:800 40px Montserrat;margin:4px 0}#chk .btn{background:var(--gold);border-color:var(--gold);color:var(--brand);width:100%;font-size:18px;padding:14px}
 #chk.done{background:#1D5A44}
 .btn[hidden]{display:none!important}
@@ -137,9 +145,24 @@ main.chatting>:not(#tabs):not(#chat){display:none!important}
   <div id="inst" hidden><img src="bassma-192.png" alt=""><div><b>نزّل «بصمة الشرقاوي» على موبايلك</b><br><small id="instS">يبقى أيقونة لوحده على الشاشة ويفتح كأبلكيشن.</small></div><button class="btn" id="instB" type="button">تثبيت</button><button class="x" id="instX" type="button" aria-label="إخفاء">×</button></div>
   <div class="card" id="signin" hidden><p style="margin-top:0">ادخل بحساب جوجل بتاعك عشان تسجّل حضورك وانصرافك.</p><button class="btn gold" id="inBtn" type="button">ادخل بحساب جوجل</button></div>
   <div class="card" id="nolink" hidden><b>حسابك لسه مش مربوط بموظف.</b><p>ابعت الإيميل ده للمدير عشان يربطه بيك:</p><p dir="ltr" style="font-weight:700" id="myMail"></p><button class="btn" id="out1" type="button">دخول بحساب تاني</button></div>
-  <nav id="tabs" hidden><button type="button" id="tP" class="on">⏱ البصمة</button><button type="button" id="tC">💬 الدردشة<span class="bdg" id="cBdg" hidden></span></button></nav>
+  <nav id="tabs" hidden><button type="button" id="tP" class="on">⏱ البصمة</button><button type="button" id="tC">💬 الدردشة<span class="bdg" id="cBdg" hidden></span></button><button type="button" id="tT" hidden>🚚 المشاوير</button></nav>
   <div class="card" id="chk" hidden><b>⏱ أكّد إنك في الفرع</b><div class="cd" id="chkT">10:00</div><button class="btn" type="button" id="chkGo">📍 أنا في الفرع — أكّد</button><div id="chkM" style="margin-top:8px"></div></div>
   <div class="card" id="notif" hidden><b>🔔 فعّل الإشعارات</b><div class="mut" id="notifS">عشان يوصلك «تأكيد التواجد» والتنبيهات حتى والأبلكيشن مقفول.</div><button class="btn gold full" type="button" id="notifGo">تفعيل الإشعارات</button></div>
+  <section id="trip" hidden aria-label="المشاوير">
+    <div class="tk"><button type="button" id="tkV">📍 زيارة</button><button type="button" id="tkD" class="dl">📦 تسليم</button></div>
+    <form class="card" id="tf" hidden autocomplete="off">
+      <b id="tfT">زيارة</b>
+      <label for="tfC">اسم العميل / المكان</label><input id="tfC" required maxlength="80">
+      <label for="tfP">تليفون العميل (اختياري)</label><input id="tfP" inputmode="tel" dir="ltr" maxlength="20">
+      <label for="tfN">ملاحظات / إيه اللي اتسلّم</label><textarea id="tfN" rows="2" maxlength="300"></textarea>
+      <label>صورة (البضاعة أو المكان)</label><div id="tfPh"><label class="phb" aria-label="صوّر">📷<input type="file" id="tfF" accept="image/*" capture="environment" hidden></label></div>
+      <div id="tfS" hidden><label for="tfR">اسم المستلم</label><input id="tfR" maxlength="60">
+        <label>توقيع المستلم (يمضي بصباعه هنا)</label><canvas id="sig" width="600" height="300"></canvas><button class="btn" type="button" id="sigX" style="margin-top:6px">امسح التوقيع</button></div>
+      <button class="btn gold full" type="submit" id="tfGo">💾 حفظ بالمكان</button><button class="btn full" type="button" id="tfX">إلغاء</button>
+      <div id="tfM" class="mut" style="margin-top:6px"></div>
+    </form>
+    <div class="card"><b>مشاويرك النهارده (<span id="trN">0</span>)</b><ul class="trl" id="trL"><li class="mut">لسه مفيش.</li></ul></div>
+  </section>
   <section id="chat" hidden aria-label="دردشة الشركة">
     <div id="cl" aria-live="polite"><div class="mut">بيحمّل…</div></div>
     <form id="cf" autocomplete="off"><label class="ib" aria-label="صورة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><input type="file" id="cFile" accept="image/*" hidden></label><textarea id="cTx" rows="1" maxlength="1000" placeholder="اكتب رسالة…" aria-label="الرسالة"></textarea><button class="ib go" type="submit" aria-label="إرسال"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button></form>
@@ -225,7 +248,9 @@ $('go').onclick=async()=>{if(busy)return;const last=mine.reduce((m,p)=>Math.max(
 /* ---------- company chat (shared with the inventory app) ---------- */
 let chLoaded=false,CH=[],uidMe='',myName='',cSeen=+localStorage.cSeen||0,inChat=false,shown='';
 const cEsc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function tab(c){inChat=c;$('tP').classList.toggle('on',!c);$('tC').classList.toggle('on',c);$('chat').hidden=!c;document.querySelector('main').classList.toggle('chatting',c);if(c)rChat(true)}
+function tab(v){if(v===true)v='chat';if(v===false||!v)v='punch';const c=v==='chat',tr=v==='trip';inChat=c;
+  $('tP').classList.toggle('on',v==='punch');$('tC').classList.toggle('on',c);$('tT').classList.toggle('on',tr);$('chat').hidden=!c;$('trip').hidden=!tr;
+  const mn=document.querySelector('main');mn.classList.toggle('chatting',c);mn.classList.toggle('tripping',tr);if(c)rChat(true)}
 function rChat(scroll){const L=$('cl');if(inChat&&CH.length&&document.visibilityState==='visible'){cSeen=Math.max(cSeen,CH[CH.length-1].t||0);localStorage.cSeen=cSeen}
   const un=CH.filter(m=>(m.t||0)>cSeen&&m.uid!==uidMe).length;$('cBdg').hidden=!un;$('cBdg').textContent=un>99?'99+':un;if(!inChat)return;
   const near=L.scrollHeight-L.scrollTop-L.clientHeight<80;let day='';
@@ -239,7 +264,7 @@ async function shrink(f){const src=URL.createObjectURL(f);try{const im=await new
     const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);const u=c.toDataURL('image/jpeg',q);if(u.length<450000)return{u,w,h}}throw new Error('big')}finally{URL.revokeObjectURL(src)}}
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function startChat(u,name){uidMe=u.uid;myName=name||u.displayName||'';$('tabs').hidden=false;
-  $('tP').onclick=()=>tab(false);$('tC').onclick=()=>tab(true);
+  $('tP').onclick=()=>tab('punch');$('tC').onclick=()=>tab('chat');$('tT').onclick=()=>tab('trip');
   chatAlert.button($('cSnd'));if(location.hash==='#chat')setTimeout(()=>tab(true),0);
   db.collection('chat',['t','>',Date.now()-30*864e5]).onSnapshot(q=>{const lastT=CH.length?CH[CH.length-1].t:0,first=!chLoaded;chLoaded=true;
     CH=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.t||0)-(b.t||0));
@@ -256,6 +281,38 @@ function startChat(u,name){uidMe=u.uid;myName=name||u.displayName||'';$('tabs').
     const b=e.target.closest('[data-del]');if(!b||!confirm('تمسح الرسالة دي؟'))return;const m=CH.find(x=>x.id===b.dataset.del);
     db.batch(m&&m.img?[{path:'chat/'+m.id,del:true},{path:'chatimg/'+m.img,del:true}]:[{path:'chat/'+b.dataset.del,del:true}]).catch(()=>alert('مقدرتش أمسحها'))};
   $('pvX').onclick=()=>{$('pv').hidden=true;$('pvI').src=''};document.addEventListener('visibilitychange',()=>rChat(false))}
+
+/* ---------- trips: visits & deliveries for reps (خط سير المندوب) ---------- */
+let TR=[],trKind='visit',trPics=[],sigDirty=false;
+function startTrips(){$('tT').hidden=false;if(location.hash==='#trip')setTimeout(()=>tab('trip'),0);
+  db.collection('hr_trips',['email','==',me]).onSnapshot(q=>{TR=q.docs.map(d=>({id:d.id,...d.data()}));rTrips()},()=>{});
+  $('tkV').onclick=()=>openTrip('visit');$('tkD').onclick=()=>openTrip('delivery');$('tfX').onclick=()=>{$('tf').hidden=true};
+  $('tfF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(trPics.length>=3){$('tfM').textContent='أقصى حاجة 3 صور.';return}
+    try{const p=await shrink(f);trPics.push(p.u);rPics()}catch{$('tfM').textContent='مقدرتش أفتح الصورة.'}};
+  sigPad($('sig'));$('sigX').onclick=()=>{const c=$('sig');c.getContext('2d').clearRect(0,0,c.width,c.height);sigDirty=false};
+  $('tf').onsubmit=saveTrip}
+function openTrip(k){trKind=k;trPics=[];sigDirty=false;$('tf').reset();$('sigX').click();rPics();$('tfM').textContent='';$('tf').hidden=false;
+  $('tfT').textContent=k==='delivery'?'📦 تسليم بضاعة':'📍 زيارة';$('tfS').hidden=k!=='delivery';$('tfC').focus()}
+function rPics(){const b=$('tfPh');b.querySelectorAll('img').forEach(x=>x.remove());for(const u of trPics){const i=document.createElement('img');i.src=u;i.alt='';b.prepend(i)}}
+function sigPad(c){const g=c.getContext('2d');g.lineWidth=5;g.lineCap='round';g.strokeStyle='#173537';let on=false;
+  const pt=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
+  c.onpointerdown=e=>{on=true;c.setPointerCapture(e.pointerId);const[x,y]=pt(e);g.beginPath();g.moveTo(x,y)};
+  c.onpointermove=e=>{if(!on)return;const[x,y]=pt(e);g.lineTo(x,y);g.stroke();sigDirty=true};c.onpointerup=c.onpointercancel=()=>{on=false}}
+function sigData(){const c=$('sig'),o=document.createElement('canvas');o.width=c.width;o.height=c.height;const g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,o.width,o.height);g.drawImage(c,0,0);return o.toDataURL('image/jpeg',.7)}
+async function saveTrip(ev){ev.preventDefault();const cl=$('tfC').value.trim();if(!cl){$('tfM').textContent='اكتب اسم العميل.';return}
+  const dl=trKind==='delivery';if(dl&&!sigDirty){$('tfM').textContent='خلي المستلم يمضي الأول.';return}if(dl&&!$('tfR').value.trim()){$('tfM').textContent='اكتب اسم المستلم.';return}
+  const b=$('tfGo');b.disabled=true;$('tfM').textContent='بيحدد مكانك…';
+  try{const g=await pos();const id=nid(),t=Date.now(),imgs=[];
+    for(const u of trPics){const iid=nid();await db.doc('hr_tripimg/'+iid).save({email:me,site:staff.site||'',data:u,t});imgs.push(iid)}
+    let sig='';if(dl){sig=nid();await db.doc('hr_tripimg/'+sig).save({email:me,site:staff.site||'',data:sigData(),t})}
+    const rec={emp:staff.emp,email:me,name:staff.name||'',site:staff.site||'',kind:trKind,client:cl,phone:$('tfP').value.trim(),note:$('tfN').value.trim(),
+      lat:+g.coords.latitude.toFixed(6),lng:+g.coords.longitude.toFixed(6),acc:Math.round(g.coords.accuracy),imgs,sig,signer:dl?$('tfR').value.trim():'',t};
+    $('tfM').textContent='بيحفظ…';await db.doc('hr_trips/'+id).save(rec);if(!TR.some(x=>x.id===id)){TR.push({id,...rec});rTrips()}
+    $('tf').hidden=true;say(`✓ اتسجّل ${dl?'التسليم':'الزيارة'} عند ${cl} الساعة ${hm(t)}`,'ok');try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
+  catch(e){$('tfM').textContent=e&&e.code===1?'لازم تسمح بالموقع.':e&&e.code?'مش قادر يحدد مكانك — شغّل الـ GPS.':'ماتحفظش، اتأكد من النت وجرّب تاني.'}
+  finally{b.disabled=false}}
+function rTrips(){const td=ymd(new Date()),L=TR.filter(x=>ymd(new Date(x.t))===td).sort((a,b)=>b.t-a.t);$('trN').textContent=L.length;
+  $('trL').innerHTML=L.length?L.map(x=>`<li><span><b>${x.kind==='delivery'?'📦':'📍'} ${cEsc(x.client)}</b><small>${x.kind==='delivery'?'استلم: '+cEsc(x.signer)+' · ':''}${cEsc(x.note||'')}</small><small><a href="https://maps.google.com/?q=${x.lat},${x.lng}" target="_blank" rel="noopener">الخريطة</a> · ${(x.imgs||[]).length} صورة${x.sig?' · ✍ موقّع':''}</small></span><b>${hm(x.t)}</b></li>`).join(''):'<li class="mut">لسه مفيش.</li>'}
 
 /* ---------- push notifications ---------- */
 const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
@@ -352,7 +409,7 @@ function startMgr(m){M=m;
     if(s.exists)db.collection('hr_check',['email','==',me]).onSnapshot(q=>{myChecks={};q.docs.forEach(d=>myChecks[d.id]=d.data());rChk()},()=>{});
     startChat(u,(s.exists&&s.data().name)||(m.exists&&m.data().name)||u.displayName);
     if(!s.exists)return;
-    staff=s.data();$('eName').textContent=staff.name||u.displayName||me;$('eInfo').textContent=[staff.code&&'كود '+staff.code,staff.job].filter(Boolean).join(' · ');
+    staff=s.data();if(staff.rep||/مندوب/.test(staff.job||''))startTrips();$('eName').textContent=staff.name||u.displayName||me;$('eInfo').textContent=[staff.code&&'كود '+staff.code,staff.job].filter(Boolean).join(' · ');
     db.collection('hr_sites').onSnapshot(q=>{sites=q.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.lat&&x.lng&&(!staff.site||x.id===staff.site));$('goS').textContent=sites.length?'لازم تكون جوه '+sites.map(x=>x.name).join(' أو '):'المدير لسه ماحددش مكان الفرع'},()=>{});
     db.collection('hr_mpunch',['email','==',me]).onSnapshot(q=>{mine=q.docs.map(d=>d.data());renderToday()},()=>{});
   })})();

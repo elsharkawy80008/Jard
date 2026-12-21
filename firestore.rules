@@ -210,5 +210,31 @@ service cloud.firestore {
       allow delete: if owner() || (vEmail() && myEmail() == email);
     }
     match /hr_pub/{d} { allow read: if signed(); }
+    // خط سير المندوب: الزيارات والتسليمات بالمكان والصور وتوقيع المستلم
+    function isStaff() { return vEmail() && exists(/databases/$(db)/documents/hr_staff/$(myEmail())); }
+    match /hr_trips/{id} {
+      allow read: if owner() || (vEmail() && resource.data.email == myEmail()) || (mgr() && resource.data.site == mySite());
+      allow create: if isStaff()
+        && request.resource.data.keys().hasOnly(['emp','email','name','site','kind','client','phone','note','lat','lng','acc','imgs','sig','signer','t'])
+        && request.resource.data.email == myEmail()
+        && request.resource.data.emp == get(/databases/$(db)/documents/hr_staff/$(myEmail())).data.emp
+        && request.resource.data.kind in ['visit','delivery']
+        && request.resource.data.client is string && request.resource.data.client.size() > 0 && request.resource.data.client.size() <= 80
+        && request.resource.data.note is string && request.resource.data.note.size() <= 300
+        && request.resource.data.lat is number && request.resource.data.lng is number
+        && request.resource.data.imgs is list && request.resource.data.imgs.size() <= 3
+        && request.resource.data.t is int
+        && request.resource.data.t > request.time.toMillis() - 300000 && request.resource.data.t < request.time.toMillis() + 120000;
+      allow update: if false;
+      allow delete: if owner();
+    }
+    match /hr_tripimg/{id} {
+      allow read: if owner() || (vEmail() && resource.data.email == myEmail()) || (mgr() && resource.data.site == mySite());
+      allow create: if isStaff() && request.resource.data.keys().hasOnly(['email','site','data','t'])
+        && request.resource.data.email == myEmail()
+        && request.resource.data.data is string && request.resource.data.data.size() < 600000;
+      allow update: if false;
+      allow delete: if owner();
+    }
   }
 }

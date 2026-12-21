@@ -538,7 +538,7 @@ const total=it=>(+it.pcs||0)+(+it.ctn||0)*(+it.per||0);
 /* loose pieces that make full packs become packs: 22 pcs, 4 per carton -> +5 cartons, 2 pcs */
 function splitPcs(it){const per=+it.per||0,pcs=+it.pcs||0;if(per<=0||pcs<per)return 0;const k=Math.floor(pcs/per);it.ctn=(+it.ctn||0)+k;it.pcs=pcs-k*per;return k}
 const packName=(u,n)=>unitName(UNITS[u]?u:'كرتونة',n);
-function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200)}
+function toast(t,ms){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,ms||3200)}
 function sync(state,txt){$('dot').className='dot '+(state||'');$('syncTxt').textContent=txt}
 
 /* ---------- rendering ---------- */
@@ -926,7 +926,7 @@ $('chatFile').addEventListener('change',async e=>{const f=e.target.files[0];e.ta
   toast('بيجهّز الصورة…');let p;try{p=await shrinkPic(f)}catch(err){toast('مقدرتش أفتح الصورة دي');return}
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),t=Date.now(),tx=$('chatTxt').value.trim().slice(0,1000);
   picCache.set(id,Promise.resolve(p.u));
-  db.batch([{path:'chatimg/'+id,data:{uid:me,data:p.u,t}},{path:'chat/'+id,data:{uid:me,name:myName||'بدون اسم',text:tx,img:id,w:p.w,h:p.h,t}}]).catch(()=>toast('الصورة ماتبعتتش. اتأكد من النت.'));
+  db.batch([{path:'chatimg/'+id,data:{uid:me,data:p.u,t}},{path:'chat/'+id,data:{uid:me,name:myName||'بدون اسم',text:tx,img:id,w:p.w,h:p.h,t}}]).catch(e=>toast(e&&e.code==='permission-denied'?'Firebase رافض الدردشة: لازم صاحب التطبيق يحدّث قواعد الحماية (Rules ← Publish).':'ماتبعتتش. اتأكد من النت.',6000));
   $('chatTxt').value='';$('chatTxt').style.height='';renderChat(true)});
 $('chatList').addEventListener('click',e=>{const im=e.target.closest('img[data-ci]');if(im&&im.src){$('picBig').src=im.src;$('picView').hidden=false}});
 $('picClose').onclick=()=>{$('picView').hidden=true;$('picBig').src=''};
@@ -934,7 +934,7 @@ $('picView').addEventListener('click',e=>{if(e.target.id==='picView')$('picClose
 document.addEventListener('visibilitychange',()=>renderChat(false));
 $('chatForm').addEventListener('submit',e=>{e.preventDefault();const t=$('chatTxt').value.trim();if(!t||!db)return;
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  db.doc('chat/'+id).set({uid:me,name:myName||'بدون اسم',text:t.slice(0,1000),t:Date.now()}).catch(()=>toast('الرسالة ماتبعتتش. اتأكد من النت.'));
+  db.doc('chat/'+id).set({uid:me,name:myName||'بدون اسم',text:t.slice(0,1000),t:Date.now()}).catch(e=>toast(e&&e.code==='permission-denied'?'Firebase رافض الدردشة: لازم صاحب التطبيق يحدّث قواعد الحماية (Rules ← Publish).':'ماتبعتتش. اتأكد من النت.',6000));
   $('chatTxt').value='';$('chatTxt').style.height='';renderChat(true)});
 $('chatTxt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('chatForm').requestSubmit()}});
 $('chatTxt').addEventListener('input',e=>{e.target.style.height='';e.target.style.height=Math.min(120,e.target.scrollHeight)+'px'});

@@ -52,12 +52,12 @@ function makeDictation() {
   let rec = null, want = false, onP = () => {}, onF = () => {}, onS = () => {};
   const build = () => {
     const r = new SR();
-    r.lang = "ar-EG"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    r.lang = "ar-EG"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 4;
     r.onresult = e => {
       let part = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const t = e.results[i][0].transcript.trim();
-        if (e.results[i].isFinal) { if (t) onF({ text: t }); } else part += t + " ";
+        if (e.results[i].isFinal) { const alts = []; for (let k = 1; k < e.results[i].length; k++) alts.push(e.results[i][k].transcript.trim()); if (t) onF({ text: t, alts }); } else part += t + " ";
       }
       if (part.trim()) onP({ text: part.trim() });
     };

@@ -145,7 +145,7 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
   <button class="mic" id="mic" type="button" hidden aria-label="ابدأ الكلام"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><br><span id="micTxt">اتكلم</span></span></button>
   <div>
     <h2>قول الصنف وعدده</h2>
-    <p class="hint">مثال: <b>«بطانية أصلا 6 كيلو لون بيج، 12 قطعة و 5 كراتين، الكرتونة فيها 10»</b>. وتقدر تقول <b>بالة</b> أو <b>شكارة</b> بدل الكرتونة. ولو قلت العدد كله بالقطعة والكرتونة فيها كام، هيقسمه لكراتين وفرط لوحده. بعد ما يطلع الصنف قول <b>«تمام»</b> يتحفظ، أو <b>«الغي»</b>. لو المايك مش ظاهر، اكتب أو استخدم مايك الكيبورد.</p>
+    <p class="hint">مثال: <b>«بطانية أصلا 6 كيلو لون بيج، 12 قطعة و 5 كراتين، الكرتونة فيها 10»</b>. اتكلم عادي وخد راحتك، ولو وقفت في النص هيستنى يكمّل الجملة. وتقدر تقول <b>بالة</b> أو <b>شكارة</b> بدل الكرتونة. ولو قلت العدد كله بالقطعة والكرتونة فيها كام، هيقسمه لكراتين وفرط لوحده. بعد ما يطلع الصنف قول <b>«تمام»</b> يتحفظ، أو <b>«الغي»</b>. لو المايك مش ظاهر، اكتب أو استخدم مايك الكيبورد.</p>
     <div class="live" id="live" aria-live="polite"></div>
     <div class="typ"><textarea id="sayBox" rows="2" placeholder="اكتب أو اتكلم هنا…"></textarea><button class="btn gold" id="sayGo" type="button">سجّل</button></div>
   </div>
@@ -358,7 +358,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 /* ---------- Arabic text helpers ---------- */
 const digits=s=>String(s??'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/٫/g,'.');
 const norm=s=>digits(s).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[إأآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
-const NUMW={'صفر':0,'واحد':1,'واحده':1,'اتنين':2,'اثنين':2,'اتنان':2,'تلاته':3,'ثلاثه':3,'تلات':3,'ثلاث':3,'اربعه':4,'اربع':4,'خمسه':5,'خمس':5,'سته':6,'ست':6,'سبعه':7,'سبع':7,'تمانيه':8,'ثمانيه':8,'تمان':8,'تسعه':9,'تسع':9,'عشره':10,'عشر':10,'حداشر':11,'احداشر':11,'اتناشر':12,'اطناشر':12,'تلتاشر':13,'تلاتاشر':13,'اربعتاشر':14,'اربعطاشر':14,'خمستاشر':15,'خمسطاشر':15,'ستاشر':16,'سطاشر':16,'سبعتاشر':17,'سبعطاشر':17,'تمنتاشر':18,'تمانتاشر':18,'تسعتاشر':19,'تسعطاشر':19,'عشرين':20,'تلاتين':30,'ثلاثين':30,'اربعين':40,'خمسين':50,'ستين':60,'سبعين':70,'تمانين':80,'ثمانين':80,'تسعين':90,'ميه':100,'مايه':100,'مئه':100,'ميتين':200,'تلتميه':300,'تلاتميه':300,'ربعميه':400,'اربعميه':400,'خمسميه':500,'ستميه':600,'سبعميه':700,'تمنميه':800,'تسعميه':900,'الف':1000,'الاف':1000,'الفين':2000,'دسته':12};
+const NUMW={'صفر':0,'واحد':1,'واحده':1,'اتنين':2,'اثنين':2,'اتنان':2,'تلاته':3,'ثلاثه':3,'تلات':3,'ثلاث':3,'اربعه':4,'اربع':4,'خمسه':5,'خمس':5,'سته':6,'ست':6,'سبعه':7,'سبع':7,'تمانيه':8,'ثمانيه':8,'تمان':8,'تسعه':9,'تسع':9,'عشره':10,'عشر':10,'حداشر':11,'احداشر':11,'اتناشر':12,'اطناشر':12,'تلتاشر':13,'تلاتاشر':13,'اربعتاشر':14,'اربعطاشر':14,'خمستاشر':15,'خمسطاشر':15,'ستاشر':16,'سطاشر':16,'سبعتاشر':17,'سبعطاشر':17,'تمنتاشر':18,'تمانتاشر':18,'تسعتاشر':19,'تسعطاشر':19,'عشرين':20,'تلاتين':30,'ثلاثين':30,'اربعين':40,'خمسين':50,'ستين':60,'سبعين':70,'تمانين':80,'ثمانين':80,'تسعين':90,'ميه':100,'مايه':100,'مئه':100,'ميتين':200,'تلتميه':300,'تلاتميه':300,'ربعميه':400,'اربعميه':400,'خمسميه':500,'ستميه':600,'سبعميه':700,'تمنميه':800,'تسعميه':900,'الف':1000,'الاف':1000,'الفين':2000,'تنين':2,'تمنيه':8,'تمانيه':8,'سبعتاشر':17,'تلاتمية':300,'تلتمية':300,'ميت':100,'دسته':12};
 function wordsToDigits(text){
   const toks=digits(text).split(/\s+/).filter(Boolean),out=[];let run=null,raw=[];
   const val=t=>{const n=norm(t);if(n in NUMW&&n!=='دسته')return NUMW[n];if(n.length>2&&n[0]==='و'&&n.slice(1) in NUMW&&n.slice(1)!=='دسته')return NUMW[n.slice(1)];return null};
@@ -393,11 +393,12 @@ function localParse(text){
   const blank=m=>{firstQ=Math.min(firstQ,m.index);s=s.slice(0,m.index)+' '.repeat(m[0].length)+s.slice(m.index+m[0].length)};
   const take=(re,key,unit)=>{const m=s.match(re);if(m){it[key]=+m[1];if(unit&&!it.unit)it.unit=unit;blank(m)}};
   for(const [u,{re}] of Object.entries(UNITS)){
-    take(new RegExp('(?:^|\\s)(?:ال)?(?:'+re+')\\s*(?:الواحد[هة]\\s*)?(?:جواها|جواه|جوه|جوا|بداخلها|داخلها|بتشيل|تشيل|شايله|شايلة|فيها|فيه|بها|بيها|تحتوي|=|ب)\\s*'+N),'per',u);
-    take(new RegExp('كل\\s*(?:'+re+')\\s*(?:جواها|جواه|جوه|جوا|بداخلها|داخلها|بتشيل|تشيل|شايله|شايلة|فيها|فيه|بها|بيها|تحتوي|=|ب)?\\s*'+N),'per',u);
+    take(new RegExp('(?:^|\\s)و?(?:ال)?(?:'+re+')\\s*(?:الواحد[هة]\\s*)?(?:جواها|جواه|جوه|جوا|بداخلها|داخلها|بتشيل|تشيل|شايله|شايلة|فيها|فيه|بها|بيها|تحتوي|=|ب)\\s*'+N),'per',u);
+    take(new RegExp('(?:و)?كل\\s*(?:'+re+')\\s*(?:جواها|جواه|جوه|جوا|بداخلها|داخلها|بتشيل|تشيل|شايله|شايلة|فيها|فيه|بها|بيها|تحتوي|=|ب)?\\s*'+N),'per',u);
     take(new RegExp(N+'\\s*(?:قطع[هة]?|حت[هة]|حتت)?\\s*(?:في|فى|ف)\\s*(?:ال)?(?:'+re+')(?=\\s)'),'per',u);
     take(new RegExp('(?:^|\\s)بال(?:'+re+')\\s*'+N),'ctn',u);
-    take(new RegExp(N+'\\s*(?:'+re+')(?=\\s)'),'ctn',u)}
+    take(new RegExp(N+'\\s*(?:'+re+')(?=\\s)'),'ctn',u);
+    take(new RegExp('(?:^|\\s)و?(?:'+re+')\\s+'+N+'(?!\\s*(?:قطع|حت|حب))(?=\\s)'),'ctn',u)}
   take(new RegExp('بالقطع[هة]\\s*'+N),'pcs');
   take(new RegExp(N+'\\s*(?:قطع[هة]?|حت[هة]|حتت|حب[هة]|حبات)'),'pcs');
   take(new RegExp('(?:العدد|عدد)\\s*'+N),'pcs');
@@ -405,7 +406,7 @@ function localParse(text){
   const lm=name.match(/(?:^|\s)(?:لون|اللون)\s+(\S+)(\s+(?:وايت|فاتح|غامق))?/);
   if(lm){it.color=(lm[1]+(lm[2]||'')).trim();name=(name.slice(0,lm.index)+' '+name.slice(lm.index+lm[0].length)).trim()}
   else{const w=name.split(' ');for(let i=w.length-1;i>0;i--)if(COLORS.includes(colorKey(w[i]))){let c=w[i];if(w[i+1]&&/^(وايت|فاتح|غامق)$/.test(norm(w[i+1]))){c+=' '+w[i+1];w.splice(i+1,1)}it.color=c;w.splice(i,1);break}name=w.join(' ')}
-  name=name.replace(/^(?:صنف|الصنف|اسم الصنف|سجل|سجّل)\s+/,'').replace(/\s+(?:و|عدد|العدد|بالقطعه|بالقطعة|بالكرتونه|بالكرتونة|فيه|فيها)$/,'').replace(/\s+/g,' ').trim();
+  name=name.replace(/^(?:(?:و|يا|طيب|بص|كمان|عندنا|عندي|فيه|في|لقيت|لقينا|موجود|معانا|سجل|سجّل|سجلي|اكتب|حط|ضيف|الصنف|صنف|اسم الصنف|اسمه|الاسم)\s+)+/,'').replace(/\s+(?:و|عدد|العدد|بالقطعه|بالقطعة|بالكرتونه|بالكرتونة|فيه|فيها)$/,'').replace(/\s+/g,' ').trim();
   return{name,pcs:it.pcs,ctn:it.ctn,per:it.per,unit:it.unit||'كرتونة',color:it.color}}
 
 /* ---------- state ---------- */
@@ -461,7 +462,7 @@ function showCard(){
   c.hidden=false;
   for(const [id,k] of [['cName','name'],['cCat','cat'],['cColor','color'],['cPcs','pcs'],['cCtn','ctn'],['cPer','per']]){const e=$(id);if(document.activeElement!==e)e.value=pending[k]===0||pending[k]?pending[k]:''}
   showUnit();
-  $('heard').innerHTML=pending.heard?`اتسمع: <b>«${esc(pending.heard)}»</b>`:(pending.mode==='edit'?'تعديل صنف<span id="byWho"></span>':'');
+  $('heard').innerHTML=pending.heard?`اتسمع: <b>«${esc(pending.heard)}»</b>${pending.fixed?' · اتصحّح لاسم موجود':''}`:(pending.mode==='edit'?'تعديل صنف<span id="byWho"></span>':'');
   if(pending.mode==='edit'&&pending.by){const tm=team.find(t=>t.id===pending.by);const put=n=>{const e=$('byWho');if(e)e.textContent=' · سجّله: '+(n||'حد من الفريق')};
     if(tm&&tm.name)put(tm.name);else if(user)user.profiles([pending.by]).then(ps=>put((ps[pending.by]||{}).name)).catch(()=>put(''));else put('')}
   $('cDel').hidden=pending.mode!=='edit';
@@ -490,6 +491,14 @@ for(const [id,k] of [['cName','name'],['cCat','cat'],['cColor','color'],['cPcs',
     updTotal()});
 
 /* ---------- matching ---------- */
+function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+const nums=t=>(digits(t).match(/\d+/g)||[]).join(',');
+const loose=t=>norm(t).replace(/^ال/,'').replace(/\sال/g,' ').replace(/[هة](?=\s|$)/g,'').replace(/\d+/g,'#').replace(/\s+/g,'');
+/* closest name we already have, when speech heard it a bit wrong; numbers (sizes) must match exactly */
+function closeName(name){if(!name)return'';const cand=[...new Set(items.map(i=>i.name))];const L=loose(name),N=nums(name);let best='',bs=1;
+  for(const c of cand){if(nums(c)!==N)continue;const lc=loose(c),d=lev(L,lc)/Math.max(L.length,lc.length);if(d<bs){bs=d;best=c}}
+  return bs<=0.25?best:''}
 const findSame=name=>{const n=norm(name);return items.find(i=>norm(i.name)===n)};
 const findSameUnit=p=>{const n=norm(p.name),u=unitOf(p),same=items.filter(i=>norm(i.name)===n&&unitOf(i)===u&&+i.per);
   return same.find(i=>colorKey(i.color||'')===colorKey(p.color||''))||same[0]};
@@ -498,7 +507,7 @@ function existingCat(name){const s=findSame(name);if(s&&s.cat)return s.cat;
   return cats.find(c=>norm(c)===auto)||cats.filter(c=>auto.startsWith(norm(c)+' ')).sort((a,b)=>b.length-a.length)[0]||''}
 function finish(p,heard){
   const it={name:String(p.name||'').trim(),color:String(p.color||'').trim(),unit:unitFrom(p.unit||'')||'كرتونة',pcs:+p.pcs||0,ctn:+p.ctn||0,per:+p.per||0,heard,mode:'new'};
-  const same=findSame(it.name);if(same)it.name=same.name;
+  const same=findSame(it.name);if(same)it.name=same.name;else{const c=closeName(it.name);if(c){it.fixed=it.name!==c;it.name=c}}
   if(it.color){const ec=items.map(i=>i.color).find(c=>c&&colorKey(c)===colorKey(it.color));if(ec)it.color=ec}
   if(!it.per&&(it.ctn||it.pcs)){const su=findSameUnit(it);if(su)it.per=+su.per}
   const from=it.pcs,k=splitPcs(it);if(k)it.note=`${fmt(from)} قطعة اتحوّلت لـ ${fmt(k)} ${packName(it.unit,k)}${it.pcs?` و ${fmt(it.pcs)} قطعة فرط`:''} (ال${UNITS[it.unit].one} فيها ${fmt(it.per)}).`;
@@ -518,7 +527,14 @@ async function handle(text){
   $('live').textContent='بفهم الجملة…';
   let res=null;
   if(sample){try{res=await askClaude(text)}catch(e){if(e&&e.code==='not_granted')sample=null;res=null}}
-  if(!res){const l=localParse(text);res={action:'new',items:l.name||l.pcs||l.ctn?[l]:[]}}
+  if(!res){const l=localParse(text);
+    if(!l.name&&(l.pcs||l.ctn||l.per)&&pending&&pending.mode==='new'){
+      for(const k of ['pcs','ctn','per'])if(l[k])pending[k]=l[k];if(l.ctn||l.per)pending.unit=l.unit;
+      if(!pending.per){const su=findSameUnit(pending);if(su)pending.per=+su.per}
+      const from=pending.pcs,kk=splitPcs(pending);pending.note=kk?`${fmt(from)} قطعة اتحوّلت لـ ${fmt(kk)} ${packName(unitOf(pending),kk)}${pending.pcs?` و ${fmt(pending.pcs)} قطعة فرط`:''}.`:'';
+      pending.heard=(pending.heard?pending.heard+' + ':'')+text;$('live').textContent='';showCard();return}
+    if(l.name&&!l.pcs&&!l.ctn&&!l.per&&pending&&pending.mode==='new'&&!+pending.pcs&&!+pending.ctn){pending=null}
+    res={action:'new',items:l.name||l.pcs||l.ctn?[l]:[]}}
   $('live').textContent='';
   if(res.action==='update'&&pending&&res.items&&res.items[0]){
     const u=res.items[0];Object.assign(pending,{name:u.name||pending.name,color:u.color??pending.color??'',unit:unitFrom(u.unit||'')||unitOf(pending),pcs:+u.pcs||0,ctn:+u.ctn||0,per:+u.per||0});
@@ -527,7 +543,8 @@ async function handle(text){
   const list=(res.items||[]).filter(i=>i&&(i.name||i.pcs||i.ctn)).map(i=>finish(i,text));
   if(!list.length){toast('مفهمتش الصنف. قوله تاني بالشكل: الاسم ثم العدد.');return}
   if(pending&&pending.mode==='new'&&String(pending.name).trim()&&(+pending.pcs||+pending.ctn)&&!(+pending.ctn&&!+pending.per))await savePending(true);
-  else if(pending&&pending.mode==='new')queue.unshift(pending),pending=null;
+  else if(pending&&pending.mode==='new'&&(+pending.pcs||+pending.ctn))queue.unshift(pending),pending=null;
+  else if(pending&&pending.mode==='new')pending=null;
   queue.push(...list);if(!pending)pending=queue.shift();showCard()}
 
 async function askClaude(text){
@@ -791,6 +808,11 @@ $('copy').onclick=async()=>{
 /* ---------- microphone ---------- */
 let listening=false;
 function setMic(on){listening=on;$('mic').classList.toggle('on',on);$('askMic').classList.toggle('on',on);$('micTxt').textContent=on?'وقّف':'اتكلم';$('mic').setAttribute('aria-label',on?'وقّف الكلام':'ابدأ الكلام');if(!on)$('live').textContent=''}
+/* the mic sends a sentence in pieces when you pause; keep them together until a short silence */
+let sbuf=[],sTimer=null;
+async function flushSpeech(){clearTimeout(sTimer);const t=sbuf.join(' ').trim();sbuf=[];if(t){$('live').textContent=t;await handle(t)}}
+function pickAlt(list){const names=[...new Set(items.map(i=>i.name))];if(!names.length||list.length<2)return list[0];
+  let best=list[0],bs=-1;for(const a of list){const L=loose(localParse(a).name||a);let sc=0;for(const c of names){const lc=loose(c);if(L.includes(lc)||lc.includes(L))sc=Math.max(sc,2);else if(lev(L,lc)/Math.max(L.length,lc.length)<=0.25)sc=Math.max(sc,1)}if(sc>bs){bs=sc;best=a}}return best}
 const micClick=()=>{if(!dict)return;
   if(listening){dict.stop().catch(()=>{});setMic(false);return}
   dict.start().then(()=>setMic(true)).catch(e=>{setMic(false);if(e&&e.code==='not_granted'){$('mic').hidden=true;toast('المايك مش مسموح. استخدم مايك الكيبورد.')}})};
@@ -876,9 +898,14 @@ function start(){
 (async()=>{sample=await claude.use('sample')})();
 (async()=>{downloads=await claude.use('downloads');if(!downloads){$('xls').hidden=true;$('gXls').hidden=true}})();
 (async()=>{dict=await claude.use('dictation');if(!dict)return;$('mic').hidden=false;$('askMic').hidden=false;
-  dict.onPartial(({text})=>{if(!$('vGroup').hidden)$('askBox').value=text;else $('live').textContent=text});
-  dict.onFinal(({text})=>{if(!$('vGroup').hidden){$('askBox').value=text;ask(text)}else{$('live').textContent='';handle(text)}});
-  dict.onState(({state})=>setMic(state==='listening'))})();
+  dict.onPartial(({text})=>{if(!$('vGroup').hidden)$('askBox').value=text;else $('live').textContent=(sbuf.join(' ')+' '+text).trim()});
+  dict.onFinal(({text,alts})=>{
+    if(!$('vGroup').hidden){$('askBox').value=text;ask(text);return}
+    const pick=pickAlt([text,...(alts||[])]);const n=norm(pick).replace(/[.،,!؟?]/g,'').trim();
+    if(CMD_OK.test(n)||CMD_NO.test(n)){flushSpeech().then(()=>handle(pick));return}
+    sbuf.push(pick);$('live').textContent=sbuf.join(' ');
+    clearTimeout(sTimer);sTimer=setTimeout(flushSpeech,/\d/.test(wordsToDigits(sbuf.join(' ')))?1600:3500)});
+  dict.onState(({state})=>{setMic(state==='listening');if(state!=='listening')flushSpeech()})})();
 
 /* keep unsaved text and the open review across page updates */
 const hot=window.claude?.hot;

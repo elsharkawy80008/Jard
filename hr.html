@@ -113,7 +113,7 @@ nav a.on{color:var(--ivory);border-bottom-color:var(--gold);font-weight:600}
 <header>
   <div class="hd"><div class="brandbox"><svg class="mark" viewBox="150 131 203 448" role="img" aria-label="شعار مجموعة الشرقاوي"><use href="#lgsym" width="501.84" height="772.64"/></svg><div><h1 id="co">مجموعة الشرقاوي للمفروشات</h1><small>EL SHARKAWY GROUP · HR</small></div></div><span class="sync"><span class="dot" id="dot"></span><span id="syncTxt">جاري التحميل…</span></span></div>
   <nav id="nav">
-    <a href="#home">النهارده</a><a href="#employees">الموظفين</a><a href="#attendance">الحضور</a><a href="#adjust">حوافز وجزاءات</a><a href="#payroll">المرتبات</a><a href="#holidays">الإجازات الرسمية</a><a href="#device">جهاز البصمة</a><a href="#setup">الإعدادات</a>
+    <a href="#home">النهارده</a><a href="#employees">الموظفين</a><a href="#attendance">الحضور</a><a href="#adjust">حوافز وجزاءات</a><a href="#loans">السلف</a><a href="#payroll">المرتبات</a><a href="#holidays">الإجازات الرسمية</a><a href="#device">جهاز البصمة</a><a href="#setup">الإعدادات</a>
   </nav>
 </header>
 
@@ -240,6 +240,22 @@ tfoot td{font-weight:700;background:var(--steel)}
   <div class="tw"><table class="stack"><thead><tr><th>التاريخ</th><th>الموظف</th><th>النوع</th><th>القيمة</th><th>ملاحظة</th><th></th></tr></thead><tbody id="adjRows"></tbody></table></div>
 </section>
 
+<section id="v-loans">
+  <div class="bar"><h2>السلف بالتقسيط</h2></div>
+  <div class="panel">
+    <form id="loanForm"><div class="grid">
+      <div><label for="ln-emp">الموظف</label><select id="ln-emp" required></select></div>
+      <div><label for="ln-amount">مبلغ السلفة</label><input id="ln-amount" type="number" step="0.01" min="1" inputmode="decimal" required></div>
+      <div><label for="ln-monthly">القسط الشهري</label><input id="ln-monthly" type="number" step="0.01" min="1" inputmode="decimal" required></div>
+      <div><label for="ln-start">يبدأ الخصم من شهر</label><input id="ln-start" type="month" required></div>
+      <div><label for="ln-date">تاريخ صرف السلفة</label><input id="ln-date" type="date"></div>
+      <div><label for="ln-note">ملاحظة</label><input id="ln-note"></div>
+    </div><p class="help" id="lnPlan" style="margin:8px 0 0"></p><div class="tools" style="margin-top:12px"><button class="btn" type="submit">+ تسجيل السلفة</button></div></form>
+    <p class="help">القسط بيتخصم لوحده من مرتب كل شهر لحد ما السلفة تخلص، وآخر قسط بيبقى الباقي بس. لو عايز توقف الخصم شهر، دوس «أجّل الشهر ده» قدام السلفة، والسلفة تتمد شهر.</p>
+  </div>
+  <div class="tools" style="margin:8px 0"><label style="display:flex;gap:8px;align-items:center;width:auto"><input type="checkbox" id="lnDone" style="width:auto;min-height:0"> اعرض السلف اللي خلصت</label><span class="help" style="margin:0">الحسبة لشهر <b id="lnMonth"></b> (من صفحة المرتبات)</span></div>
+  <div class="tw"><table class="stack"><thead><tr><th>الموظف</th><th>السلفة</th><th>القسط</th><th>يبدأ</th><th>اتخصم لحد قبل الشهر</th><th>قسط الشهر</th><th>الباقي بعد الشهر</th><th></th></tr></thead><tbody id="loanRows"></tbody></table></div>
+</section>
 <section id="v-payroll">
   <style>
   .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
@@ -350,7 +366,7 @@ const STATUS={present:'حاضر',absent:'غائب',leave:'إجازة مدفوع�
 const ADJ={bonus:'حافز / مكافأة (مبلغ)',overtime_hours:'عمل إضافي يدوي (ساعات)',penalty:'جزاء (مبلغ)',penalty_days:'جزاء (أيام)',advance:'سلفة / خصم (مبلغ)'};
 const DEF={company:'مجموعة الشرقاوي للمفروشات',currency:'ج.م',ip:'',port:'4370',key:'0',grace:15,divisor:30,abs:1,late:1,early:1,ot:1.5,otMin:30,offOT:true,lastImport:''};
 
-const S={cfg:{...DEF},emps:{},att:{},adj:{},hol:{},ready:false};
+const S={cfg:{...DEF},emps:{},att:{},adj:{},hol:{},loans:{},ready:false};
 const V={day:today(),month:today().slice(0,7),slip:null,editEmp:null,editAtt:null,showAll:false};
 let db=null;
 
@@ -410,17 +426,46 @@ function compute(e,ym){
   const otMin=T.ot+sum.overtime_hours*60;
   const M={salary:base*ratio,allow:num(e.allow)*ratio,daily,minute,otMin,otAmt:otMin*minute*num(C.ot,1.5),bonus:sum.bonus,
     absAmt:T.absent*daily*num(C.abs,1),unpaidAmt:T.unpaid*daily,lateAmt:T.late*minute*num(C.late,1),earlyAmt:T.early*minute*num(C.early,1),
-    penalty:sum.penalty,penDays:sum.penalty_days,penDaysAmt:sum.penalty_days*daily,advance:sum.advance,fixed:num(e.fixed)};
+    penalty:sum.penalty,penDays:sum.penalty_days,penDaysAmt:sum.penalty_days*daily,advOnce:sum.advance,fixed:num(e.fixed)};
+  const loans=loansOf(e.id,ym).filter(l=>l.cur>0);M.loanAmt=loans.reduce((s,l)=>s+l.cur,0);M.advance=M.advOnce+M.loanAmt;
   M.earn=M.salary+M.allow+M.otAmt+M.bonus;M.pen=M.penalty+M.penDaysAmt;
   M.ded=M.absAmt+M.unpaidAmt+M.lateAmt+M.earlyAmt+M.pen+M.advance+M.fixed;M.net=M.earn-M.ded;
   for(const k in M)M[k]=Math.round(M[k]*100)/100;
-  return{e,T,M,days,adj,ym}}
+  return{e,T,M,days,adj,ym,loans}}
+
+/* ---------- loans: monthly installments ---------- */
+const ymAdd=(ym,n)=>{let[y,m]=ym.split('-').map(Number);m+=n;y+=Math.floor((m-1)/12);m=((m-1)%12+12)%12+1;return y+'-'+String(m).padStart(2,'0')};
+function loanAt(l,ym){/* {paid before ym, this month's installment, left after} */
+  const amt=num(l.amount),mon=num(l.monthly),skip=new Set(l.skip||[]);let paid=0,cur=0;
+  if(!l.start||!mon||ym<l.start)return{paid:0,cur:0,left:amt};
+  for(let m=l.start;m<=ym&&paid<amt;m=ymAdd(m,1)){if(skip.has(m))continue;const q=Math.min(mon,amt-paid);if(m===ym)cur=q;else paid+=q}
+  return{paid,cur,left:Math.max(0,amt-paid-cur)}}
+const loansOf=(eid,ym)=>Object.entries(S.loans).filter(([,l])=>l.emp===eid).map(([id,l])=>({id,...l,...loanAt(l,ym)}));
+function rLoans(){const sel=$('#ln-emp'),cur=sel.value;sel.innerHTML=empList().map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');if(cur)sel.value=cur;
+  if(!$('#ln-start').value)$('#ln-start').value=V.month;$('#lnMonth').textContent=V.month;
+  const all=$('#lnDone').checked;
+  const rows=Object.entries(S.loans).map(([id,l])=>({id,...l,...loanAt(l,V.month)})).filter(r=>all||r.left>0||r.cur>0||V.month<r.start)
+    .sort((a,b)=>String(S.emps[a.emp]?.name||'').localeCompare(S.emps[b.emp]?.name||'','ar'));
+  $('#loanRows').innerHTML=rows.length?rows.map(r=>{const skipped=(r.skip||[]).includes(V.month);
+    return`<tr><td><b>${esc(S.emps[r.emp]?.name||'—')}</b>${r.note?`<div class="mut" style="font-size:13px">${esc(r.note)}</div>`:''}</td><td class="n">${fmt(r.amount)}</td><td class="n">${fmt(r.monthly)}</td><td class="n">${esc(r.start)}</td><td class="n">${fmt(r.paid)}</td><td class="n ${r.cur?'t-red':''}">${skipped?'متأجّل':fmt(r.cur)}</td><td class="n"><b>${fmt(r.left)}</b>${r.left<=0?' <span class="tag t-ok">خلصت</span>':''}</td>
+    <td><div class="tools"><button class="btn ghost" type="button" data-lskip="${esc(r.id)}">${skipped?'رجّع خصم الشهر':'أجّل الشهر ده'}</button><button class="btn ghost" type="button" data-ldel="${esc(r.id)}">حذف</button></div></td></tr>`}).join(''):'<tr><td colspan="8" class="mut">مفيش سلف مفتوحة.</td></tr>'}
+const lnPlan=()=>{const a=num($('#ln-amount').value),m=num($('#ln-monthly').value),st=$('#ln-start').value;
+  $('#lnPlan').textContent=a>0&&m>0&&st?`${Math.ceil(a/m)} قسط — آخر قسط شهر ${ymAdd(st,Math.ceil(a/m)-1)}${a%m?` بمبلغ ${fmt(a-m*Math.floor(a/m))}`:''}`:''};
+['ln-amount','ln-monthly','ln-start'].forEach(i=>$('#'+i).addEventListener('input',lnPlan));
+$('#lnDone').onchange=rLoans;
+$('#loanForm').onsubmit=async ev=>{ev.preventDefault();const l={emp:$('#ln-emp').value,amount:num($('#ln-amount').value),monthly:num($('#ln-monthly').value),start:$('#ln-start').value,date:$('#ln-date').value||today(),note:$('#ln-note').value.trim(),skip:[]};
+  if(!l.emp||!(l.amount>0)||!(l.monthly>0)||!l.start){toast('كمّل البيانات',true);return}if(l.monthly>l.amount)l.monthly=l.amount;
+  const id=uid();try{S.loans[id]=l;await put('loans/'+id,l);['ln-amount','ln-monthly','ln-note'].forEach(i=>$('#'+i).value='');lnPlan();toast('اتسجلت السلفة');rLoans()}catch(err){toast('الحفظ فشل: '+err.message,true)}};
+$('#loanRows').onclick=async e=>{const d=e.target.closest('[data-ldel]'),k=e.target.closest('[data-lskip]');
+  if(d){if(!await ask('حذف السلفة دي؟ الأقساط اللي اتخصمت في الشهور اللي فاتت هتختفي من القسايم كمان.'))return;try{await del('loans/'+d.dataset.ldel);delete S.loans[d.dataset.ldel];rLoans()}catch(err){toast(err.message,true)}}
+  if(k){const l=S.loans[k.dataset.lskip];if(!l)return;const sk=new Set(l.skip||[]);sk.has(V.month)?sk.delete(V.month):sk.add(V.month);const n={...l,skip:[...sk].sort()};
+    try{S.loans[k.dataset.lskip]=n;await put('loans/'+k.dataset.lskip,n);rLoans()}catch(err){toast(err.message,true)}}};
 
 /* ---------- render: header & nav ---------- */
 function renderHeader(){$('#co').textContent=S.cfg.company||'مجموعة الشرقاوي للمفروشات';document.title=(S.cfg.company||'')+' — شؤون العاملين'}
-const VIEWS=['home','employees','attendance','adjust','payroll','holidays','device','setup'];
+const VIEWS=['home','employees','attendance','adjust','loans','payroll','holidays','device','setup'];
 function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v='home';document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));render()}
-function render(){renderHeader();const v=(location.hash.slice(1))||'home';({home:rHome,employees:rEmps,attendance:rAtt,adjust:rAdj,payroll:rPay,holidays:rHol,device:rDev,setup:rCfg}[v]||rHome)()}
+function render(){renderHeader();const v=(location.hash.slice(1))||'home';({home:rHome,employees:rEmps,attendance:rAtt,adjust:rAdj,loans:rLoans,payroll:rPay,holidays:rHol,device:rDev,setup:rCfg}[v]||rHome)()}
 
 /* ---------- home ---------- */
 function rHome(){
@@ -507,7 +552,7 @@ function rSlip(){const r=compute(S.emps[V.slip],V.month),{e,T,M}=r;$('#payMain')
   <div class="panel"><div class="slipHead"><div><div class="ruqaa" style="font-size:20px">${esc(S.cfg.company||'')}</div><div class="mut" style="font-size:14px">قسيمة مرتب شهر ${V.month}</div><h3 style="font-size:26px;margin:4px 0 0">${esc(e.name)}</h3><p class="mut" style="margin:4px 0 0">كود ${esc(e.code||'—')}${e.job?' · '+esc(e.job):''} · الوردية ${esc(e.start)}–${esc(e.end)} · أجر اليوم ${fmt(M.daily)}</p></div><svg class="full" viewBox="84 131 334 511" role="img" aria-label="شعار مجموعة الشرقاوي"><use href="#lgsym" width="501.84" height="772.64"/></svg></div>
   <div class="netline"><span>صافي المرتب</span><b class="num">${fmt(M.net)} ${esc(S.cfg.currency||'')}</b></div>
   <div class="slip"><div class="tw"><table><thead><tr><th>المستحقات</th><th></th></tr></thead><tbody>${L('المرتب الأساسي',M.salary)}${L('البدلات',M.allow)}${L(`عمل إضافي (${hm(M.otMin)} ساعة)`,M.otAmt,'t-ok')}${L('حوافز ومكافآت',M.bonus,'t-ok')}</tbody><tfoot>${L('الإجمالي',M.earn)}</tfoot></table></div>
-  <div class="tw"><table><thead><tr><th>الخصومات</th><th></th></tr></thead><tbody>${L(`غياب (${T.absent} يوم)`,M.absAmt,'t-red')}${T.unpaid?L(`بدون مرتب (${T.unpaid} يوم)`,M.unpaidAmt,'t-red'):''}${L(`تأخير (${hm(T.late)} في ${T.lateDays} يوم)`,M.lateAmt,'t-red')}${L(`انصراف مبكر (${hm(T.early)})`,M.earlyAmt,'t-red')}${L('جزاءات'+(M.penDays?` (منها ${M.penDays} يوم)`:''),M.pen,'t-red')}${L('سلف',M.advance,'t-red')}${L('خصم ثابت / تأمينات',M.fixed,'t-red')}</tbody><tfoot>${L('الإجمالي',M.ded)}</tfoot></table></div></div>
+  <div class="tw"><table><thead><tr><th>الخصومات</th><th></th></tr></thead><tbody>${L(`غياب (${T.absent} يوم)`,M.absAmt,'t-red')}${T.unpaid?L(`بدون مرتب (${T.unpaid} يوم)`,M.unpaidAmt,'t-red'):''}${L(`تأخير (${hm(T.late)} في ${T.lateDays} يوم)`,M.lateAmt,'t-red')}${L(`انصراف مبكر (${hm(T.early)})`,M.earlyAmt,'t-red')}${L('جزاءات'+(M.penDays?` (منها ${M.penDays} يوم)`:''),M.pen,'t-red')}${M.advOnce?L('سلفة / خصم (مرة واحدة)',M.advOnce,'t-red'):''}${r.loans.map(l=>L(`قسط سلفة ${fmt(l.amount)} (الباقي بعده ${fmt(l.left)})`,l.cur,'t-red')).join('')}${!M.advOnce&&!r.loans.length?L('سلف',0,'t-red'):''}${L('خصم ثابت / تأمينات',M.fixed,'t-red')}</tbody><tfoot>${L('الإجمالي',M.ded)}</tfoot></table></div></div>
   <p class="help">أيام عمل ${T.workdays} · حضور ${T.present} · غياب ${T.absent} · إجازات ${T.leave+T.unpaid} · شغل في أيام راحة ${T.offWork}${T.missOut?` · <span class="t-red">من غير بصمة انصراف: ${T.missOut} يوم</span>`:''}</p></div>
   ${r.adj.length?`<div class="panel"><h3>الحركات</h3><div class="tw"><table class="stack"><thead><tr><th>التاريخ</th><th>النوع</th><th>القيمة</th><th>ملاحظة</th></tr></thead><tbody>${r.adj.map(a=>`<tr><td class="n">${esc(a.date)}</td><td>${esc(ADJ[a.type]||a.type)}</td><td class="n">${fmt(a.amount)}</td><td>${esc(a.note||'')}</td></tr>`).join('')}</tbody></table></div></div>`:''}
   <div class="panel"><h3>تفاصيل الأيام</h3><div class="tw"><table class="stack"><thead><tr><th>التاريخ</th><th>اليوم</th><th>حضور</th><th>انصراف</th><th>الحالة</th><th>تأخير (د)</th><th>مبكر (د)</th><th>إضافي</th></tr></thead><tbody>${r.days.map(d=>`<tr class="${d.cls}"><td class="n">${d.ds}</td><td>${d.wd}</td><td class="n">${esc(d.cin)}</td><td class="n">${esc(d.cout)}</td><td>${esc(d.label)}${d.note?` <span class="mut">(${esc(d.note)})</span>`:''}</td><td class="n">${d.late||''}</td><td class="n">${d.early||''}</td><td class="n">${d.ot?hm(d.ot):''}</td></tr>`).join('')}</tbody></table></div></div>`;
@@ -617,7 +662,7 @@ timer=setTimeout(()=>{if(!S.ready)setSync('err','مش قادر يوصل للبي
   const fail=err=>setSync('err','مشكلة في الاتصال: '+(err?.message||err));
   db.doc('hr_config/main').onSnapshot(s=>{S.cfg={...DEF,...(s.exists?s.data():{})};mark('cfg')},fail);
   const sub=(col,key,fn)=>db.collection('hr_'+col).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=fn?fn(d.id,d.data()):d.data());S[key]=o;mark(col)},fail);
-  sub('employees','emps',(id,d)=>({...d,id}));sub('att','att');sub('adj','adj');sub('holidays','hol');
+  sub('employees','emps',(id,d)=>({...d,id}));sub('att','att');sub('adj','adj');sub('holidays','hol');sub('loans','loans');
 }}
 }
 </script>

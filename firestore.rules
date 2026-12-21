@@ -115,5 +115,6 @@ service cloud.firestore {
     match /hr_att/{d} { allow read, write: if owner(); }
     match /hr_adj/{d} { allow read, write: if owner(); }
     match /hr_holidays/{d} { allow read, write: if owner(); }
+    match /hr_loans/{d} { allow read, write: if owner(); }
   }
 }

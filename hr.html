@@ -313,7 +313,9 @@ tfoot td{font-weight:700;background:var(--steel)}
     <h3>الربط الأوتوماتيك مع الجهاز</h3>
     <div id="bridgeStat" class="mut">لسه برنامج الربط ماتشغّلش على كمبيوتر الشركة.</div>
     <div id="devUsers" style="margin-top:10px"></div>
-    <details style="margin-top:10px"><summary><b>إزاي أشغّل الربط؟</b></summary>
+    <details style="margin-top:10px"><summary><b>الطريقة الأسهل: الجهاز يبعت لوحده على النت (ADMS) — من غير أي برنامج</b></summary>
+    <p style="margin:8px 0 0">الجهاز بيبعت كل بصمة أول ما الموظف يبصم، لمستقبل مجاني على Cloudflare. خطوات الإعداد في الرسالة اللي بعتهالك في المحادثة.</p></details>
+    <details style="margin-top:6px"><summary><b>طريقة تانية: برنامج ربط على كمبيوتر الشركة</b></summary>
     <ol style="margin:8px 0 0;padding-inline-start:20px;line-height:1.9">
       <li>على كمبيوتر في الشركة متوصل بنفس الراوتر اللي عليه الجهاز، نزّل <a href="bridge.zip" download>برنامج الربط (bridge.zip)</a> وفك ضغطه في <span dir="ltr">C:\ZKBridge</span>.</li>
       <li>سطّب <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">Python</a> وعلّم على «Add python.exe to PATH».</li>
@@ -594,17 +596,18 @@ function rDev(){const C=S.cfg;rBridge();if(document.activeElement?.closest('#dev
   $('#unknownCodes').innerHTML=un.length?`الأكواد دي جت في البصمات ومش متسجلة لأي موظف: <b>${un.map(esc).join('، ')}</b>. ضيف موظف بالكود ده وبعدين ارفع الملف تاني.`:'مفيش.'}
 $('#devForm').onsubmit=async ev=>{ev.preventDefault();await saveCfg({ip:$('#dv-ip').value.trim(),port:$('#dv-port').value.trim()||'4370',key:$('#dv-key').value.trim()||'0'});rDev()};
 /* ---------- automatic link: punches uploaded by the bridge on the company PC ---------- */
-S.dev=null;S.punches={};
+S.dev=null;S.devUsers={};S.punches={};
 const agoTxt=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'دلوقتي':m<60?`من ${m} دقيقة`:m<1440?`من ${Math.round(m/60)} ساعة`:new Date(t).toLocaleString('ar-EG')};
+function devUserList(){const m=new Map();for(const u of (S.dev&&S.dev.users)||[])m.set(String(u.uid),u);for(const[k,v]of Object.entries(S.devUsers||{}))if(!m.has(k))m.set(k,{uid:k,name:v});return[...m.values()]}
 function rBridge(){const d=S.dev,box=$('#bridgeStat');if(!box)return;
   if(!d){box.innerHTML='لسه برنامج الربط ماتشغّلش على كمبيوتر الشركة.';$('#devUsers').innerHTML='';return}
   const stale=Date.now()-d.t>20*6e4;
-  box.innerHTML=d.ok?`<span class="tag ${stale?'t-red':'t-ok'}">${stale?'متوقف':'شغال'}</span> آخر سحب <b>${agoTxt(d.t)}</b>${d.model?` · الجهاز ${esc(d.model)}`:''}${d.pc?` · من كمبيوتر ${esc(d.pc)}`:''} · ${num(d.punches)} بصمة في ${num(d.days)} يوم${stale?'<br><span class="t-red">بقاله أكتر من 20 دقيقة ماسحبش. اتأكد إن كمبيوتر الشركة شغال وبرنامج الربط مفتوح.</span>':''}`
+  box.innerHTML=d.ok?`<span class="tag ${stale?'t-red':'t-ok'}">${stale?'متوقف':'شغال'}</span> آخر سحب <b>${agoTxt(d.t)}</b>${d.model?` · الجهاز ${esc(d.model)}`:''}${d.pc?` · ${String(d.pc).includes('ADMS')?esc(d.pc):'من كمبيوتر '+esc(d.pc)}`:''} ${d.days!=null?` · ${num(d.punches)} بصمة في ${num(d.days)} يوم`:''}${stale?`<br><span class="t-red">بقاله أكتر من 20 دقيقة مفيش اتصال. اتأكد إن الجهاز شغال ومتوصل بالنت${String(d.pc||'').includes('ADMS')?'':'، وإن كمبيوتر الشركة وبرنامج الربط شغالين'}.</span>`:''}`
     :`<span class="tag t-red">مش واصل للجهاز</span> ${agoTxt(d.t)}: ${esc(d.err||'')}<br>اتأكد إن الجهاز شغال ومتوصل بالشبكة، وإن الـ IP في config.ini صح.`;
-  const codes=new Set(Object.values(S.emps).map(e=>String(e.code||'').trim())),nu=(d.users||[]).filter(u=>u.uid&&!codes.has(String(u.uid)));
+  const codes=new Set(Object.values(S.emps).map(e=>String(e.code||'').trim())),nu=devUserList().filter(u=>u.uid&&!codes.has(String(u.uid)));
   $('#devUsers').innerHTML=nu.length?`<p style="margin:0 0 6px">على الجهاز <b>${nu.length}</b> شخص مش متسجلين كموظفين: ${nu.slice(0,12).map(u=>esc(u.name||('كود '+u.uid))).join('، ')}${nu.length>12?' …':''}</p><button class="btn ghost" type="button" id="devImport">ضيفهم كموظفين (بالاسم والكود)</button>`:''}
 document.addEventListener('click',async e=>{if(e.target.id!=='devImport')return;const d=S.dev;if(!d)return;
-  const codes=new Set(Object.values(S.emps).map(x=>String(x.code||'').trim())),nu=(d.users||[]).filter(u=>u.uid&&!codes.has(String(u.uid)));
+  const codes=new Set(Object.values(S.emps).map(x=>String(x.code||'').trim())),nu=devUserList().filter(u=>u.uid&&!codes.has(String(u.uid)));
   if(!await ask(`يضيف ${nu.length} موظف بالاسم والكود اللي على الجهاز؟ بعدها كمّل مرتب ومواعيد كل واحد من صفحة الموظفين.`))return;
   for(const u of nu){const id=uid();const emp={id,name:u.name||('موظف '+u.uid),code:String(u.uid),job:'',phone:'',hire:'',salary:0,allow:0,fixed:0,start:'09:00',end:'17:00',off:[5],active:true};S.emps[id]=emp;await put('employees/'+id,emp)}
   toast(`اتضاف ${nu.length} موظف`);S.cfg.lastPunchT=0;autoApply();render()});
@@ -691,6 +694,7 @@ timer=setTimeout(()=>{if(!S.ready)setSync('err','مش قادر يوصل للبي
   db.doc('hr_config/main').onSnapshot(s=>{S.cfg={...DEF,...(s.exists?s.data():{})};mark('cfg')},fail);
   const sub=(col,key,fn)=>db.collection('hr_'+col).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>o[d.id]=fn?fn(d.id,d.data()):d.data());S[key]=o;mark(col)},fail);
   sub('employees','emps',(id,d)=>({...d,id}));sub('att','att');sub('adj','adj');sub('holidays','hol');sub('loans','loans');
+  db.doc('hr_device/users').onSnapshot(s=>{S.devUsers=(s.exists&&s.data().map)||{};if(location.hash==='#device')rBridge()},()=>{});
   db.doc('hr_device/status').onSnapshot(s=>{S.dev=s.exists?s.data():null;if(location.hash==='#device')rBridge()},()=>{});
   const since=new Date(Date.now()-60*864e5).toISOString().slice(0,10);
   db.collection('hr_punches',['date','>',since]).onSnapshot(s=>{S.punches={};s.docs.forEach(d=>S.punches[d.id]=d.data());autoApply()},()=>{});

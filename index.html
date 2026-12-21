@@ -306,6 +306,13 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
     <h2>اسأل عن صنف</h2>
     <p class="hint">قول أو اكتب مثلاً: <b>«عندنا كام بطانية أصلا 6 كيلو بيج؟»</b> أو <b>«المخدات موجودة فين؟»</b></p>
     <div class="row"><input id="askBox" type="search" placeholder="اسم الصنف أو سؤالك…" aria-label="سؤال عن صنف" autocomplete="off"><button class="mic" id="askMic" type="button" hidden aria-label="اسأل بالكلام"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="mic" id="askVoice" type="button" aria-label="الرد بالصوت" style="font-size:20px">🔊</button><button class="btn gold" id="askGo" type="button">اسأل</button></div>
+    <details id="vSetBox" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">🗣 الصوت: اختار وجرّب</summary>
+      <div style="display:grid;gap:8px;margin-top:8px">
+        <label for="vSel">الصوت اللي على الجهاز ده</label><select id="vSel"></select>
+        <label for="vRate">السرعة: <b id="vRateT">1.0</b></label><input id="vRate" type="range" min="0.7" max="1.4" step="0.05" value="1">
+        <button class="btn gold" type="button" id="vTest">▶ اسمع تجربة</button>
+        <div class="hint" id="vInfo" style="color:var(--mut)"></div>
+      </div></details>
     <div class="ans" id="ans" hidden aria-live="polite"></div>
   </div>
   <div class="bar"><h2>إجمالي المخازن</h2></div>
@@ -854,9 +861,15 @@ function localMatch(q,ag){
 /* voice replies: answer out loud when the question was spoken */
 const voiceOn=()=>{try{return localStorage.voiceReply!=='0'}catch(e){return true}};
 /* best Arabic voice: Egyptian neural voices first (Edge: «Salma/Shakir Online (Natural)»), then any Egyptian, then any Arabic */
-let arVoice=null;function pickVoice(){try{const v=speechSynthesis.getVoices().filter(x=>/^ar/i.test(x.lang));
+let arVoice=null,arVoices=[];const lsg=k=>{try{return localStorage[k]}catch(e){return null}};
+function pickVoice(){try{const v=speechSynthesis.getVoices().filter(x=>/^ar/i.test(x.lang));
   const sc=x=>(/^ar[-_]EG/i.test(x.lang)?100:0)+(/natural|neural|online/i.test(x.name)?50:0)+(/salma|shakir|سلمى|شاكر/i.test(x.name)?20:0)+(/google/i.test(x.name)?10:0)+(x.localService?0:5);
-  arVoice=v.sort((a,b)=>sc(b)-sc(a))[0]||null}catch(e){}}
+  arVoices=v.sort((a,b)=>sc(b)-sc(a));const want=lsg('voiceName');arVoice=arVoices.find(x=>x.name===want)||arVoices[0]||null;paintVoices()}catch(e){}}
+function paintVoices(){const sel=document.getElementById('vSel');if(!sel)return;
+  sel.innerHTML=arVoices.length?arVoices.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} — ${esc(v.lang)}${/^ar[-_]EG/i.test(v.lang)?' (مصري)':''}</option>`).join(''):'<option value="">مفيش صوت عربي على الجهاز ده</option>';
+  if(arVoice)sel.value=arVoice.name;const r=+(lsg('voiceRate')||1);document.getElementById('vRate').value=r;document.getElementById('vRateT').textContent=r.toFixed(2);
+  document.getElementById('vInfo').textContent=!arVoices.length?'ضيف صوت «العربية (مصر)» من إعدادات الجهاز. على الكمبيوتر جرّب متصفح Edge، فيه صوت سلمى وشاكر المصري.':
+    arVoices.some(v=>/^ar[-_]EG/i.test(v.lang)&&/natural|online/i.test(v.name))?'فيه صوت مصري طبيعي على الجهاز ده ✓':`الجهاز ده فيه ${arVoices.length} صوت عربي. أحسن صوت مصري طبيعي موجود في متصفح Edge على الكمبيوتر (سلمى/شاكر).`}
 /* numbers the Egyptian way: 340 → «تلتمية وأربعين» */
 const EU=['','واحد','اتنين','تلاتة','أربعة','خمسة','ستة','سبعة','تمانية','تسعة','عشرة','حداشر','اتناشر','تلتاشر','أربعتاشر','خمستاشر','ستاشر','سبعتاشر','تمنتاشر','تسعتاشر'];
 const ET=['','','عشرين','تلاتين','أربعين','خمسين','ستين','سبعين','تمانين','تسعين'],EH=['','مية','ميتين','تلتمية','ربعمية','خمسمية','ستمية','سبعمية','تمنمية','تسعمية'];
@@ -870,7 +883,7 @@ try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
 let noVoiceWarned=false;
 function sayOut(t){if(!t)return;try{if(listening&&dict){dict.stop().catch(()=>{});setMic(false)}
   if(!arVoice)pickVoice();if(!arVoice&&!noVoiceWarned){noVoiceWarned=true;toast('الجهاز ده معندوش صوت عربي — ممكن الرد يطلع غلط. من إعدادات الجهاز ضيف صوت «العربية (مصر)».',7000)}
-  const u=new SpeechSynthesisUtterance(String(t).replace(/(\d),(\d)/g,'$1$2'));u.lang=arVoice?arVoice.lang:'ar-EG';try{if(arVoice)u.voice=arVoice}catch(e){}u.rate=1.05;u.pitch=1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){toast('الصوت مش متاح هنا')}}
+  const u=new SpeechSynthesisUtterance(String(t).replace(/(\d),(\d)/g,'$1$2'));u.lang=arVoice?arVoice.lang:'ar-EG';try{if(arVoice)u.voice=arVoice}catch(e){}u.rate=+(lsg('voiceRate')||1.05);u.pitch=1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){toast('الصوت مش متاح هنا')}}
 function paintVoice(){const b=$('askVoice');if(b){b.textContent=voiceOn()?'🔊':'🔇';b.title=voiceOn()?'الرد بالصوت شغال':'الرد بالصوت مقفول';b.setAttribute('aria-pressed',voiceOn())}}
 async function ask(q,opt){lastSpeech='';await askCore(q);if(opt&&opt.voice&&voiceOn())sayOut(lastSpeech||lastAnswer)}
 async function askCore(q){
@@ -926,6 +939,10 @@ function showAnswer(q,{items:its,label}){
   $('speak').onclick=()=>sayOut(lastSpeech||lastAnswer);
   $('ansShow').onclick=()=>{its.forEach(a=>gOpen.add(a.k));$('gq').value=its.length===1?its[0].name:'';renderGroup();$('gList').scrollIntoView({behavior:'smooth'})}}
 $('askGo').onclick=()=>ask($('askBox').value);
+$('vSetBox').addEventListener('toggle',()=>{if($('vSetBox').open)pickVoice()});
+$('vSel').onchange=()=>{try{localStorage.voiceName=$('vSel').value}catch(e){}arVoice=arVoices.find(x=>x.name===$('vSel').value)||arVoice;sayOut('أهلا يا ريس، ده الصوت الجديد.')};
+$('vRate').oninput=()=>{$('vRateT').textContent=(+$('vRate').value).toFixed(2);try{localStorage.voiceRate=$('vRate').value}catch(e){}};
+$('vTest').onclick=()=>sayOut('عندنا من بطانية العلياء '+egNum(340)+' قطعة: '+egNum(120)+' في المول، و'+egNum(220)+' في الهانجر. عايز حاجة تانية يا ريس؟');
 $('askVoice').onclick=()=>{try{localStorage.voiceReply=voiceOn()?'0':'1'}catch(e){}paintVoice();if(voiceOn())sayOut('تمام، هرد عليك بالصوت')};paintVoice();
 $('askBox').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ask($('askBox').value)}});
 

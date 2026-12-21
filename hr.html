@@ -184,7 +184,8 @@ tfoot td{font-weight:700;background:var(--steel)}
 </section>
 
 <section id="v-employees">
-  <div class="bar"><h2>الموظفين</h2><div class="tools"><label class="chk" style="margin:0"><label><input type="checkbox" id="empShowAll"> عرض الموقوفين</label></label><button class="btn" id="empNew">+ موظف جديد</button></div></div>
+  <div class="bar"><h2>الموظفين</h2><div class="tools"><label class="chk" style="margin:0"><label><input type="checkbox" id="empShowAll"> عرض الموقوفين</label></label><label class="btn ghost" style="cursor:pointer;margin:0">استيراد من ملف<input type="file" id="empImport" accept=".json,.xlsx,.xls,.csv" hidden></label><button class="btn" id="empNew">+ موظف جديد</button></div></div>
+  <div id="empImportMsg"></div>
   <div class="panel" id="empFormBox" hidden>
     <h3 id="empFormTitle">موظف جديد</h3>
     <form id="empForm">
@@ -493,6 +494,23 @@ function rHome(){
 
 /* ---------- employees ---------- */
 $('#ef-off').innerHTML=WD.map((n,i)=>`<label><input type="checkbox" id="ef-off-${i}" value="${i}"> ${n}</label>`).join('');
+/* import employees: JSON {employees:[...]} or Excel/CSV with Arabic headers; matched by code, existing shift/off-days kept */
+$('#empImport').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const M=$('#empImportMsg');M.innerHTML='<p class="mut">بيقرا الملف…</p>';
+  try{let list=[];
+    if(/\.json$/i.test(f.name)){const d=JSON.parse(await f.text());list=d.employees||d}
+    else{const XLSX=await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+      const g=(r,...ks)=>{for(const k of ks)for(const h of Object.keys(r))if(h.replace(/\s/g,'').includes(k))return String(r[h]).trim();return''};
+      list=rows.map(r=>({code:g(r,'كودالبصمة','كود'),name:g(r,'الاسم','اسمالموظف'),job:g(r,'الوظيفة','القسم'),phone:g(r,'الهاتف','تليفون'),salary:g(r,'المرتب','الراتب'),hire:g(r,'التعيين')}))}
+    list=list.filter(x=>x&&String(x.name||'').trim());if(!list.length){M.innerHTML='<p class="t-red">مش لاقي موظفين في الملف.</p>';return}
+    if(!await ask(`يدخّل ${list.length} موظف؟ اللي كوده موجود هيتحدّث اسمه ومرتبه ووظيفته، ومواعيده هتفضل زي ما هي.`)){M.innerHTML='';return}
+    const byCode={};Object.values(S.emps).forEach(x=>{if(x.code)byCode[String(x.code).trim()]=x});let add=0,upd=0;
+    for(const x of list){const code=String(x.code||'').trim(),old=code&&byCode[code];
+      const hire=/^\d{2}\/\d{2}\/\d{4}$/.test(x.hire||'')?x.hire.split('/').reverse().join('-'):(x.hire||'');
+      const base={name:String(x.name).trim(),code,job:x.job||'',phone:x.phone||'',hire,salary:num(x.salary),dept:x.dept||'',branch:x.branch||''};
+      const emp=old?{...old,...Object.fromEntries(Object.entries(base).filter(([k,v])=>v!==''&&v!=null))}:{id:uid(),allow:0,fixed:0,start:x.start||'09:00',end:x.end||'17:00',off:x.off||[5],active:true,...base};
+      if(old)upd++;else add++;S.emps[emp.id]=emp;await put('employees/'+emp.id,emp)}
+    M.innerHTML=`<p class="t-ok"><b>تم ✔</b> اتضاف ${add} موظف واتحدّث ${upd}. راجع مواعيد الحضور والانصراف وأيام الراحة لكل واحد.</p>`;S.cfg.lastPunchT=0;if(typeof autoApply==='function')autoApply();render()}
+  catch(err){M.innerHTML=`<p class="t-red">الملف ماتقراش: ${esc(err.message||err)}</p>`}};
 function rEmps(){
   $('#empRows').innerHTML=empList(V.showAll).map(e=>`<tr><td>${esc(e.code||'—')}</td><td><b>${esc(e.name)}</b></td><td>${esc(e.job||'')}</td><td class="n">${fmt(e.salary)}</td><td class="n">${fmt(e.allow)}</td><td class="n">${esc(e.start)}–${esc(e.end)}</td><td>${(e.off||[]).map(i=>WD[i]).join('، ')}</td><td>${e.active===false?'<span class="tag">موقوف</span>':'<span class="tag t-ok">شغال</span>'}</td><td><button class="btn ghost sm" data-edit="${esc(e.id)}">تعديل</button> <button class="btn ghost sm" data-slip="${esc(e.id)}">مرتب الشهر</button></td></tr>`).join('')||`<tr><td colspan="9" class="empty">${S.ready?'مفيش موظفين. اضغط "+ موظف جديد".':'جاري التحميل…'}</td></tr>`}
 function openEmp(e){V.editEmp=e?e.id:null;$('#empFormBox').hidden=false;$('#empFormTitle').textContent=e?'تعديل: '+e.name:'موظف جديد';$('#empDel').hidden=!e;
@@ -570,7 +588,7 @@ $('#payMonth').onchange=e=>{if(e.target.value){V.month=e.target.value;rPay()}};
 $('#payRows').onclick=e=>{const a=e.target.closest('[data-slip]');if(a){V.slip=a.dataset.slip;rPay();scrollTo(0,0)}};
 
 let XL=null;
-function loadXLSX(){return XL||(XL=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{XL=null;no(new Error('مكتبة Excel مفتحتش — جرب تاني'))};document.head.appendChild(s)}))}
+function loadXLSX(){return XL||(XL=new Promise((ok,no)=>{const s=document.createElement('script');s.src='xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{XL=null;no(new Error('مكتبة Excel مفتحتش — جرب تاني'))};document.head.appendChild(s)}))}
 $('#payXlsx').onclick=async()=>{try{const X=await loadXLSX(),dl=await window.claude?.use('downloads');if(!dl){toast('التنزيل مش متاح هنا',true);return}
   const wb=X.utils.book_new(),head=['كود','الاسم','الوظيفة','أيام العمل','حضور','غياب','إجازات','دقائق تأخير','دقائق انصراف مبكر','ساعات إضافي','الأساسي','البدلات','قيمة الإضافي','الحوافز','إجمالي المستحق','خصم الغياب','بدون مرتب','خصم التأخير','خصم الانصراف المبكر','الجزاءات','السلف','خصم ثابت','إجمالي الخصومات','صافي المرتب'];
   const res=empList().map(e=>compute(e,V.month));

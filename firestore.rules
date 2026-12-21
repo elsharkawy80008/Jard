@@ -73,7 +73,11 @@ service cloud.firestore {
         && (request.resource.data.status == 'sent' || (request.resource.data.status == 'received' && canStore(request.resource.data.to)));
       allow update: if owner()
         || (resource.data.status == 'sent' && request.resource.data.status == 'received' && canStore(resource.data.to))
-        || (resource.data.status == 'sent' && request.resource.data.status == 'cancelled' && canStore(resource.data.from));
+        || (resource.data.status == 'sent' && request.resource.data.status == 'cancelled' && canStore(resource.data.from))
+        // تعديل الإذن من غير ما يتغيّر المخزنين ولا الحالة
+        || (request.resource.data.status == resource.data.status && resource.data.status != 'cancelled'
+            && request.resource.data.from == resource.data.from && request.resource.data.to == resource.data.to
+            && canStore(resource.data.from) && (resource.data.status == 'sent' || canStore(resource.data.to)));
       allow delete: if canDel() && canStore(resource.data.from) && canStore(resource.data.to);
     }
     match /team/{uid} {

@@ -340,7 +340,8 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
 <section id="vTr" hidden aria-label="التحويلات">
   <h2>إذن تحويل بين المخازن</h2>
   <div class="box">
-    <h3>إذن تحويل جديد</h3>
+    <h3 id="trTitle">إذن تحويل جديد</h3>
+    <div id="trEditBar" hidden style="background:color-mix(in srgb,var(--gold) 18%,transparent);border:1px solid var(--gold);border-radius:10px;padding:10px 12px;margin-bottom:10px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b id="trEditTxt"></b><button class="btn ghost" id="trEditCancel" type="button">إلغاء التعديل</button></div>
     <div class="tr2">
       <div><label for="trFrom">من مخزن</label><select id="trFrom"></select></div>
       <div><label for="trTo">إلى مخزن</label><select id="trTo"></select></div>
@@ -465,7 +466,8 @@ let db=null,sample=null,dict=null,downloads=null;
 let meta={current:''},counts=[],items=[],unsubItems=null,ready=false;
 const STORES=['مخزن البدروم','مخزن المول','مخزن الهانجر','مخزن محل السوق','مخزن أمين فهمي'];
 const latestOf=st=>counts.filter(c=>(c.store||'')===st).sort((a,b)=>(b.created||0)-(a.created||0))[0];
-let transfers=[],trLines=[],trWatch=false;
+let transfers=[],trLines=[],trWatch=false,trEdit=null;
+const lkey=l=>norm(l.name)+'|'+colorKey(l.color||'')+'|'+(l.unit||'كرتونة')+'|'+(+l.per||0);
 let myStores=null,isAdmin=false,myPerms={};   // null = every warehouse
 const canDel=()=>isAdmin||!!myPerms.del;
 /* an item that appears in any transfer voucher (from or to its warehouse) can't be deleted */
@@ -852,11 +854,15 @@ function trFromItems(){return gItems[$('trFrom').value]||[]}
 function renderTr(){
   if($('vTr').hidden)return;
   const mine=allStores(),fs=$('trFrom'),ts=$('trTo');
-  const fv=fs.value&&mine.includes(fs.value)?fs.value:mine[0]||'';
-  fs.innerHTML=mine.map(st=>`<option${st===fv?' selected':''}>${esc(st)}</option>`).join('');
-  const others=STORES.filter(x=>x!==fv),tv=others.includes(ts.value)?ts.value:others[0];
-  ts.innerHTML=others.map(st=>`<option${st===tv?' selected':''}>${esc(st)}</option>`).join('');
-  $('trRecvWrap').hidden=!canStore(tv);if(!canStore(tv))$('trRecv').checked=false;
+  const fv=trEdit?trEdit.from:(fs.value&&mine.includes(fs.value)?fs.value:mine[0]||'');
+  fs.innerHTML=(trEdit?[fv]:mine).map(st=>`<option${st===fv?' selected':''}>${esc(st)}</option>`).join('');
+  const others=STORES.filter(x=>x!==fv),tv=trEdit?trEdit.to:(others.includes(ts.value)?ts.value:others[0]);
+  ts.innerHTML=(trEdit?[tv]:others).map(st=>`<option${st===tv?' selected':''}>${esc(st)}</option>`).join('');
+  fs.disabled=ts.disabled=!!trEdit;
+  $('trRecvWrap').hidden=!!trEdit||!canStore(tv);if(trEdit||!canStore(tv))$('trRecv').checked=false;
+  $('trEditBar').hidden=!trEdit;$('trTitle').textContent=trEdit?'تعديل إذن تحويل':'إذن تحويل جديد';
+  if(trEdit)$('trEditTxt').textContent=`بتعدّل إذن ${trEdit.no} (${short(trEdit.from)} ← ${short(trEdit.to)}${trEdit.status==='received'?'، اتستلم':''})`;
+  if(!$('trGo').dataset.sure)$('trGo').textContent=trEdit?'حفظ التعديل':'تنفيذ التحويل';
   const its=trFromItems();
   $('trItems').innerHTML=its.map(i=>`<option value="${esc(itemLabel(i))}">`).join('');
   $('trPick').innerHTML='<option value="">اختار صنف…</option>'+its.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})).map(i=>`<option value="${esc(i.id)}">${esc(itemLabel(i)+' — الرصيد: '+qtyTxt(total(i),i.per,unitOf(i)))}</option>`).join('');
@@ -874,16 +880,17 @@ function renderTr(){
   const card=t=>{const q=(t.lines||[]).reduce((s,l)=>s+(+l.q||0),0);
     const st={sent:'مستني الاستلام',received:'اتستلم',cancelled:'اتلغى'}[t.status]||t.status;
     return`<div class="trc"><div class="h"><b>إذن ${esc(t.no||'')} · ${esc(short(t.from))} ← ${esc(short(t.to))}</b><span class="st-${esc(t.status)}">${esc(st)}</span></div>
-      <div class="sub">${esc(t.date||'')} · عمله ${esc(t.byName||'')}${t.recName?' · استلمه '+esc(t.recName):''}${t.note?' · '+esc(t.note):''} · ${fmt(q)} قطعة</div>
+      <div class="sub">${esc(t.date||'')} · عمله ${esc(t.byName||'')}${t.recName?' · استلمه '+esc(t.recName):''}${t.editName?' · عدّله '+esc(t.editName):''}${t.note?' · '+esc(t.note):''} · ${fmt(q)} قطعة</div>
       <table><thead><tr><th>الصنف</th><th>الكمية</th><th>بالقطعة</th></tr></thead><tbody>${(t.lines||[]).map(l=>`<tr><td>${esc(itemLabel(l))}</td><td>${esc(qtyTxt(l.q,l.per,l.unit))}${+l.per?` <small style="color:var(--mut)">(×${fmt(l.per)})</small>`:''}</td><td class="n num">${fmt(l.q)}</td></tr>`).join('')}</tbody></table>
-      ${t.status==='sent'||canDel()?`<div class="acts">${t.status==='sent'&&can(t)?`<button class="btn gold" type="button" data-recv="${esc(t.id)}">استلام في ${esc(short(t.to))}</button>`:''}${t.status==='sent'&&canStore(t.from)?`<button class="btn del" type="button" data-cancel="${esc(t.id)}">إلغاء الإذن</button>`:''}${canDel()&&canStore(t.from)&&canStore(t.to)?`<button class="btn del" type="button" data-deltr="${esc(t.id)}">حذف الإذن</button>`:''}</div>`:''}</div>`};
+      ${t.status!=='cancelled'||canDel()?`<div class="acts">${t.status==='sent'&&can(t)?`<button class="btn gold" type="button" data-recv="${esc(t.id)}">استلام في ${esc(short(t.to))}</button>`:''}${t.status==='sent'&&canStore(t.from)?`<button class="btn del" type="button" data-cancel="${esc(t.id)}">إلغاء الإذن</button>`:''}${t.status!=='cancelled'&&canStore(t.from)&&(t.status==='sent'||canStore(t.to))?`<button class="btn ghost" type="button" data-edtr="${esc(t.id)}">تعديل</button>`:''}${canDel()&&canStore(t.from)&&canStore(t.to)?`<button class="btn del" type="button" data-deltr="${esc(t.id)}">حذف الإذن</button>`:''}</div>`:''}</div>`};
   const inc=list.filter(t=>t.status==='sent');
   $('trIn').innerHTML=inc.length?inc.map(card).join(''):'<div class="empty">مفيش تحويلات مستنية.</div>';
   $('trList').innerHTML=list.length?list.slice(0,100).map(card).join(''):'<div class="empty">لسه مفيش تحويلات.</div>'}}
 /* quantities are tied to the count: cartons × pieces-per-carton (from the count) + loose = pieces; balance before and after */
 function updLines(){
   const its=trFromItems(),used={};let tot=0,bad=false;
-  trLines.forEach((l,ix)=>{l.q=(+l.ctn||0)*(+l.per||0)+(+l.pcs||0);const it=its.find(i=>i.id===l.iid);const have=it?total(it):0;
+  const back={};if(trEdit)for(const l of trEdit.lines||[])back[lkey(l)]=(back[lkey(l)]||0)+(+l.q||0);
+  trLines.forEach((l,ix)=>{l.q=(+l.ctn||0)*(+l.per||0)+(+l.pcs||0);const it=its.find(i=>i.id===l.iid)||its.find(i=>lkey({...i,unit:unitOf(i)})===lkey(l));const have=(it?total(it):0)+(back[lkey(l)]||0);if(it)l.iid=it.id;back[lkey(l)]=0;
     used[l.iid]=(used[l.iid]||0)+l.q;const left=have-used[l.iid];tot+=l.q;if(!it||left<0||!l.q)bad=true;
     const box=$('trLines').querySelector(`[data-ln="${ix}"]`);if(!box)return;
     box.querySelector('[data-bal]').innerHTML=it?`الرصيد في ${esc(short($('trFrom').value))} (من الجرد): <b>${esc(qtyTxt(have,it.per,unitOf(it)))}</b> = ${fmt(have)} قطعة`:'<span class="bad">الصنف ده مش موجود في رصيد المخزن</span>';
@@ -927,9 +934,10 @@ async function addToStore(st,lines,ops){
   return cid}
 $('trGo').onclick=async()=>{
   const from=$('trFrom').value,to=$('trTo').value,fc=latestOf(from);if(!trLines.length||!fc||from===to)return;
-  const b=$('trGo');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='تأكيد التحويل';setTimeout(()=>{b.dataset.sure='';b.textContent='تنفيذ التحويل'},5000);return}
-  b.dataset.sure='';b.textContent='تنفيذ التحويل';
+  const b=$('trGo'),lbl=trEdit?'حفظ التعديل':'تنفيذ التحويل';if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=trEdit?'تأكيد التعديل':'تأكيد التحويل';setTimeout(()=>{b.dataset.sure='';b.textContent=lbl},5000);return}
+  b.dataset.sure='';b.textContent=lbl;
   updLines();if($('trGo').disabled)return;
+  if(trEdit){await saveEdit();return}
   const its=gItems[from]||[],need={};for(const l of trLines)need[l.iid]=(need[l.iid]||0)+l.q;
   const ops=[];
   for(const iid in need){const it=its.find(i=>i.id===iid);if(!it||need[iid]>total(it)){$('trMsg').textContent='فيه صنف عدده أكتر من الموجود. راجع الأعداد.';return}
@@ -941,13 +949,29 @@ $('trGo').onclick=async()=>{
   ops.push({path:'transfers/'+tid,data:tr});
   try{await db.batch(ops);trLines=[];$('trNote').value='';$('trMsg').textContent='';toast(`اتعمل إذن ${no}${now?' واتستلم':' — مستني الاستلام في '+short(to)}`);renderTr()}
   catch(e){$('trMsg').textContent='التحويل متمش. اتأكد إن ليك صلاحية على المخزنين.'}};
+/* edit a voucher: only the difference moves between the two warehouses */
+async function saveEdit(){
+  const t=trEdit,oldL=t.lines||[],newL=trLines.map(({iid,name,color,unit,per,cat,q})=>({iid,name,color,unit,per,cat,q,...repack(per,q)}));
+  const diff={},meta={};for(const l of oldL){diff[lkey(l)]=(diff[lkey(l)]||0)-(+l.q||0);meta[lkey(l)]=l}for(const l of newL){diff[lkey(l)]=(diff[lkey(l)]||0)+(+l.q||0);meta[lkey(l)]=l}
+  const more=[],less=[];for(const k in diff){if(diff[k]>0)more.push({...meta[k],q:diff[k]});if(diff[k]<0)less.push({...meta[k],q:-diff[k]})}
+  const ops=[];
+  try{
+    if(more.length)takeFromStore(t.from,more,ops,t.id);
+    if(less.length)await addToStore(t.from,less,ops);
+    if(t.status==='received'){if(more.length)await addToStore(t.to,more,ops);if(less.length)takeFromStore(t.to,less,ops,t.id)}
+    const {id,_tag,...tt}=t;ops.push({path:'transfers/'+t.id,data:{...tt,lines:newL,note:$('trNote').value.trim(),editBy:me||'',editName:myName||'',editT:Date.now()}});
+    await db.batch(ops);toast('اتعدّل إذن '+t.no);trEdit=null;trLines=[];$('trNote').value='';$('trMsg').textContent='';renderTr()}
+  catch(err){$('trMsg').textContent=err&&err.message==='short'?`مينفعش: ${short(t.to)} صرف من الكمية دي.`:'التعديل متمش. راجع الأعداد.'}}
+$('trEditCancel').onclick=()=>{trEdit=null;trLines=[];$('trNote').value='';$('trMsg').textContent='';renderTr()};
+$('vTr').addEventListener('click',e=>{const b=e.target.closest('[data-edtr]');if(!b)return;const t=transfers.find(x=>x.id===b.dataset.edtr);if(!t)return;
+  trEdit=t;$('trNote').value=t.note||'';trLines=(t.lines||[]).map(l=>{const r=repack(l.per,l.q);return{...l,ctn:r.ctn,pcs:r.pcs}});renderTr();$('vTr').scrollIntoView({behavior:'smooth'})});
 /* take quantities back out of a warehouse's latest count (used when deleting a received voucher) */
 function takeFromStore(st,lines,ops,skipId){const c=latestOf(st);if(!c)throw new Error('none');const have=gItems[st]||[],acc={};
   for(const l of lines){const ex=have.find(i=>norm(i.name)===norm(l.name)&&colorKey(i.color||'')===colorKey(l.color||'')&&unitOf(i)===(l.unit||'كرتونة')&&(+i.per||0)===(+l.per||0));
     if(!ex)throw new Error('missing');acc[ex.id]=acc[ex.id]||{ex,sub:0};acc[ex.id].sub+=+l.q||0}
   for(const k in acc){const {ex,sub}=acc[k];if(sub>total(ex))throw new Error('short');const {id,...b}=ex;
     const left=total(b)-sub,other=usedIn(ex,st).filter(t=>t.id!==skipId).length;
-    if(!left&&!other)ops.push({path:`counts/${c.id}/items/${id}`,del:true});
+    if(!left&&!other&&canDel())ops.push({path:`counts/${c.id}/items/${id}`,del:true});
     else ops.push({path:`counts/${c.id}/items/${id}`,data:{...b,...repack(b.per,left),t:Date.now()}})}}
 $('vTr').addEventListener('click',async e=>{const dl=e.target.closest('[data-deltr]');if(!dl)return;
   const t=transfers.find(x=>x.id===dl.dataset.deltr);if(!t||!canDel())return;

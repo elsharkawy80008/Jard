@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>بصمة الحضور — مجموعة الشرقاوي</title>
 <meta name="theme-color" content="#173537">
-<link rel="manifest" href="me.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="me.webmanifest"><link rel="icon" href="bassma-192.png"><link rel="apple-touch-icon" href="bassma-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="بصمة الشرقاوي"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Cairo:wght@400;600;700;800&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
 <script>window.__fbReady=new Promise(r=>window.__fbResolve=r);window.claude={use:n=>window.__fbReady.then(f=>f(n))};</script>
@@ -30,6 +30,9 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
 .btn.gold{background:var(--gold);border-color:var(--gold)}
 [hidden]{display:none!important}
 .mut{color:#4A5B5C;font-size:14px}
+#inst{display:flex;gap:12px;align-items:center;background:var(--brand);color:var(--ivory);border-radius:16px;padding:12px 14px}
+#inst img{width:48px;height:48px;border-radius:12px;flex:none}#inst div{flex:1;line-height:1.4}#inst small{color:var(--sand);font-size:13px}
+#inst .btn{color:var(--brand);background:var(--gold);border-color:var(--gold);padding:8px 14px;white-space:nowrap}#inst .x{background:none;border:0;color:var(--sand);font-size:20px;padding:4px}
 </style>
 </head>
 <body>
@@ -100,6 +103,7 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
 </symbol></svg>
 <header><svg viewBox="150 131 203 448" aria-hidden="true"><use href="#lgsym" width="501.84" height="772.64"/></svg><div><h1>بصمة الحضور</h1><small>EL SHARKAWY GROUP</small></div></header>
 <main>
+  <div id="inst" hidden><img src="bassma-192.png" alt=""><div><b>نزّل «بصمة الشرقاوي» على موبايلك</b><br><small id="instS">يبقى أيقونة لوحده على الشاشة ويفتح كأبلكيشن.</small></div><button class="btn" id="instB" type="button">تثبيت</button><button class="x" id="instX" type="button" aria-label="إخفاء">×</button></div>
   <div class="card" id="signin" hidden><p style="margin-top:0">ادخل بحساب جوجل بتاعك عشان تسجّل حضورك وانصرافك.</p><button class="btn gold" id="inBtn" type="button">ادخل بحساب جوجل</button></div>
   <div class="card" id="nolink" hidden><b>حسابك لسه مش مربوط بموظف.</b><p>ابعت الإيميل ده للمدير عشان يربطه بيك:</p><p dir="ltr" style="font-weight:700" id="myMail"></p><button class="btn" id="out1" type="button">دخول بحساب تاني</button></div>
   <div id="app" hidden>
@@ -111,6 +115,22 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
     <p class="mut">التسجيل بيشتغل بس وإنت جوه نطاق الفرع. لازم تسمح للمتصفح بمعرفة الموقع، والأفضل الـ GPS يكون شغال.</p>
   </div>
 </main>
+<script>
+/* install as an app */
+(()=>{const box=document.getElementById('inst'),B=document.getElementById('instB'),S=document.getElementById('instS');let ev=null;
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('me-sw.js',{scope:'./me.html'}).catch(()=>{});
+  if(standalone||localStorage.instHide==='1')return;
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  if(ios){S.innerHTML='اضغط زرار المشاركة <b>⎋</b> تحت، وبعدين <b>«إضافة إلى الشاشة الرئيسية»</b>.';B.hidden=true;box.hidden=false}
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;B.hidden=false;box.hidden=false});
+  B.onclick=async()=>{if(!ev){S.innerHTML='من قايمة كروم <b>⋮</b> فوق، اختار <b>«تثبيت التطبيق»</b> أو «إضافة للشاشة الرئيسية».';return}ev.prompt();const r=await ev.userChoice;if(r.outcome==='accepted')box.hidden=true;ev=null};
+  addEventListener('appinstalled',()=>{box.hidden=true});
+  document.getElementById('instX').onclick=()=>{box.hidden=true;localStorage.instHide='1'};
+  // Android without the prompt yet (e.g. in-app browsers): show the manual hint after a moment
+  setTimeout(()=>{if(box.hidden&&/android/i.test(navigator.userAgent)){S.innerHTML='من قايمة كروم <b>⋮</b> فوق، اختار <b>«تثبيت التطبيق»</b>.';B.hidden=true;box.hidden=false}},4000);
+})();
+</script>
 <script>
 {
 const $=id=>document.getElementById(id);

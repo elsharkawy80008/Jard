@@ -1266,7 +1266,8 @@ $('catFile').onchange=async e=>{const f=e.target.files[0];if(!f||!db)return;cons
       if(c.code>=0&&(c.name>=0||c.num>=0)){hi=i;col=c}}
     if(hi<0){M.textContent='مش لاقي عمود «الكود» في أول الملف. لازم أول صف يبقى فيه أسامي الأعمدة: رقم، الكود، الصنف، المجموعة.';return}
     for(const r of A.slice(hi+1)){const code=digits(String(r[col.code]||'')).trim();if(!code)continue;const old=CAT.get(code)||{};
-      rows.push([code,String(col.name>=0?r[col.name]:'').trim()||old.name||'',String(col.cat>=0?r[col.cat]:'').trim()||old.cat||'',col.num>=0?digits(String(r[col.num]||'')).trim():(old.num||'')])}
+      const cl=x=>String(x||'').replace(/[\s\u00a0]+/g,' ').trim();
+      rows.push([code,cl(col.name>=0?r[col.name]:'')||old.name||'',cl(col.cat>=0?r[col.cat]:'')||old.cat||'',col.num>=0?digits(String(r[col.num]||'')).trim():(old.num||'')])}
     /* merge: keep catalog items the sheet doesn't list */
     const seen=new Set(rows.map(r=>r[0]));let kept=0;for(const o of CAT.values())if(!seen.has(o.code)){rows.push([o.code,o.name,o.cat,o.num||'']);kept++}
     rows=rows.filter(r=>r[0]&&r[1]);note=` (منهم ${(rows.length-kept).toLocaleString('en-US')} من الملف${col.num>=0?' بأرقام الباركود':''})`}

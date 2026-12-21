@@ -196,7 +196,7 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
     <div class="w2"><label for="cCtn" id="lCtn">عدد الكراتين</label><input id="cCtn" type="number" inputmode="numeric" min="0"></div>
     <div class="w2"><label for="cPer" id="lPer">الكرتونة فيها كام قطعة</label><input id="cPer" type="number" inputmode="numeric" min="0"></div>
   </div>
-  <div class="warn" id="cWarn"></div><div id="cNote" style="color:var(--ok);font-weight:700;font-size:14px;margin-top:4px"></div>
+  <div id="cSug" class="chips" style="margin-top:8px"></div><div class="warn" id="cWarn"></div><div id="cNote" style="color:var(--ok);font-weight:700;font-size:14px;margin-top:4px"></div>
   <div class="tot"><div class="big">الإجمالي: <span class="num" id="cTot">0</span> قطعة</div>
     <div class="acts"><button class="btn gold" id="cSave" type="button">حفظ (تمام)</button><button class="btn ghost" id="cCancel" type="button">إلغاء</button><button class="btn del" id="cDel" type="button" hidden>حذف الصنف</button></div></div>
   <div class="queue" id="queue"></div>
@@ -392,6 +392,12 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
     <div id="reqs"><div class="empty">مفيش طلبات.</div></div>
   </div>
   <div class="box">
+    <h3>دليل الأصناف (من السيستم)</h3>
+    <p class="hint" style="color:var(--mut)">ملف فيه كود الصنف واسمه ومجموعته. بعد ما ترفعه، أي كود يتمسح أو يتقال بيجيب الصنف ومجموعته، والأسامي بتظهر كاقتراحات وإنت بتجرد.</p>
+    <p id="catInfo" style="font-weight:700">…</p>
+    <input type="file" id="catFile" accept=".json,application/json"><div id="catMsg" style="margin-top:6px;font-weight:700"></div>
+  </div>
+  <div class="box">
     <h3>رقم سري للدخول</h3>
     <p class="hint" style="color:var(--mut)">اطلع رقم وابعته لشخص واحد مع رابط التطبيق. لما يكتبه وهو بيطلب الدخول، هيدخل لوحده من غير ما توافق، والرقم يتلغي بعدها. لو تطبيقك مقفول، هيدخل أول ما تفتحه.</p>
     <button class="btn gold" id="newCode" type="button">اطلع رقم سري جديد</button>
@@ -543,6 +549,8 @@ function renderList(){
 function showCard(){
   const c=$('card');if(!pending){c.hidden=true;$('queue').textContent='';return}
   c.hidden=false;
+  const sg=(!pending.code&&String(pending.name||'').trim())?catSearch(pending.name,4):[];
+  $('cSug').innerHTML=sg.length?'<small>من دليل الأصناف (دوس على الصح):</small>'+sg.map(x=>`<button type="button" data-cc="${esc(x.code)}" aria-pressed="false">${esc(x.name)} <span dir="ltr" style="opacity:.7">${esc(x.code)}</span></button>`).join(''):(pending.code&&CAT.get(pending.code)?`<small>مربوط بالسيستم: كود ${esc(pending.code)} · ${esc(CAT.get(pending.code).cat)}</small>`:'');
   for(const [id,k] of [['cName','name'],['cCat','cat'],['cColor','color'],['cCode','code'],['cPcs','pcs'],['cCtn','ctn'],['cPer','per']]){const e=$(id);if(document.activeElement!==e)e.value=pending[k]===0||pending[k]?pending[k]:''}
   showUnit();
   $('heard').innerHTML=pending.heard?`اتسمع: <b>«${esc(pending.heard)}»</b>${pending.fixed?' · اتصحّح لاسم موجود':''}`:(pending.mode==='edit'?'تعديل صنف<span id="byWho"></span>':'');
@@ -588,6 +596,18 @@ const findSameUnit=p=>{const n=norm(p.name),u=unitOf(p),same=items.filter(i=>nor
 function existingCat(name){const s=findSame(name);if(s&&s.cat)return s.cat;
   const auto=norm(catOf(name));const cats=[...new Set(items.map(i=>i.cat).filter(Boolean))];
   return cats.find(c=>norm(c)===auto)||cats.filter(c=>auto.startsWith(norm(c)+' ')).sort((a,b)=>b.length-a.length)[0]||''}
+/* ---------- item catalog from the company system (code, name, group) ---------- */
+const CAT=new Map();let CATL=[];
+const ctoks=t=>norm(String(t).replace(/^\S{1,2}\s*-\s*/,'')).replace(/[*\-]/g,' ').split(' ').filter(Boolean).map(stem);
+function setCatalog(rows){CAT.clear();CATL=[];for(const [code,name,cat] of rows){const o={code:String(code),name,cat};CAT.set(o.code,o);CATL.push({...o,T:ctoks(name)})}}
+function catSearch(q,n){const qt=ctoks(q);if(!qt.length||!CATL.length)return[];const word=qt.filter(t=>!/^\d+$/.test(t));if(!word.length)return[];
+  const need=Math.max(1,Math.ceil(qt.length*0.6)),res=[];
+  for(const c of CATL){let sc=0,ws=0;for(const t of qt){if(c.T.some(x=>x===t||(t.length>2&&x.length>2&&(x.startsWith(t)||t.startsWith(x))))){sc++;if(!/^\d+$/.test(t))ws++}}
+    if(sc>=need&&ws)res.push([sc*10-Math.abs(c.T.length-qt.length),c])}
+  return res.sort((a,b)=>b[0]-a[0]).slice(0,n||3).map(x=>x[1])}
+function codeIn(text){for(const m of digits(text).match(/\d{5,10}/g)||[])if(CAT.has(m))return m;return''}
+function applyCat(it,c){it.name=c.name;it.code=c.code;it.cat=c.cat;it.catTouched=true;return it}
+
 function finish(p,heard){
   const it={name:String(p.name||'').trim(),color:String(p.color||'').trim(),unit:unitFrom(p.unit||'')||'كرتونة',pcs:+p.pcs||0,ctn:+p.ctn||0,per:+p.per||0,heard,mode:'new'};
   const same=findSame(it.name);if(same)it.name=same.name;else{const c=closeName(it.name);if(c){it.fixed=it.name!==c;it.name=c}}
@@ -596,6 +616,10 @@ function finish(p,heard){
   const from=it.pcs,k=splitPcs(it);if(k)it.note=`${fmt(from)} قطعة اتحوّلت لـ ${fmt(k)} ${packName(it.unit,k)}${it.pcs?` و ${fmt(it.pcs)} قطعة فرط`:''} (ال${UNITS[it.unit].one} فيها ${fmt(it.per)}).`;
   it.cat=(p.category&&String(p.category).trim())||existingCat(it.name)||catOf(it.name);
   const ex=[...new Set(items.map(i=>i.cat).filter(Boolean))].find(c=>norm(c)===norm(it.cat));if(ex)it.cat=ex;
+  /* a system code said or typed, or a name that is exactly a system name, links the item to the catalog */
+  const cc=p.code||codeIn(heard||'');const byCode=cc&&CAT.get(cc);
+  if(byCode)applyCat(it,byCode);else{const ex2=same&&same.code&&CAT.get(same.code);if(ex2)applyCat(it,ex2);else{const exact=CATL.find(c=>norm(c.name)===norm(it.name));if(exact)applyCat(it,exact)}}
+  if(it.code){const su=items.find(i=>i.code===it.code);if(su){it.color=it.color||su.color||'';if(!it.per&&(it.ctn||it.pcs)&&+su.per){it.per=+su.per;const k2=splitPcs(it);if(k2&&!it.note)it.note=''}}}
   return it}
 
 /* ---------- understanding the sentence ---------- */
@@ -610,7 +634,8 @@ async function handle(text){
   $('live').textContent='بفهم الجملة…';
   let res=null;
   if(sample){try{res=await askClaude(text)}catch(e){if(e&&e.code==='not_granted')sample=null;res=null}}
-  if(!res){const l=localParse(text);
+  const said=codeIn(text);
+  if(!res){const l=localParse(said?text.replace(new RegExp(said),' '):text);if(said){l.code=said;if(!l.name)l.name=CAT.get(said).name}
     if(!l.name&&(l.pcs||l.ctn||l.per)&&pending&&pending.mode==='new'){
       for(const k of ['pcs','ctn','per'])if(l[k])pending[k]=l[k];if(l.ctn||l.per)pending.unit=l.unit;
       if(!pending.per){const su=findSameUnit(pending);if(su)pending.per=+su.per}
@@ -679,6 +704,8 @@ let flashId=null;
 function cancelPending(){pending=queue.shift()||null;showCard();toast('اتلغى')}
 $('cSave').onclick=()=>savePending();
 $('cCancel').onclick=()=>{if(pending&&pending.mode==='edit'){pending=queue.shift()||null;showCard()}else cancelPending()};
+$('cSug').addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(!b||!pending)return;const c=CAT.get(b.dataset.cc);if(!c)return;
+  applyCat(pending,c);const su=items.find(i=>i.code===c.code);if(su&&!pending.per&&+su.per){pending.per=+su.per;pending.unit=unitOf(su)}showCard()});
 $('cDel').onclick=async()=>{if(!pending||pending.mode!=='edit')return;
   if(!canDel()&&!ownRecent(pending)){toast('الحذف للمدير بس');return}
   const st=(counts.find(c=>c.id===meta.current)||{}).store||'',u=usedIn(pending,st);
@@ -1058,7 +1085,7 @@ $('scanOk').onclick=()=>{const v=$('scanType').value.trim();if(v)doneScan(v)};
 $('scanType').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('scanOk').click()}});
 /* store screen: open a card for the scanned item */
 $('scanBtn').onclick=()=>openScan(txt=>{
-  const sc=parseScan(txt);const k=findByCode(sc.code)||(sc.code&&barcodes[sc.code])||null;
+  const sc=parseScan(txt);const k=findByCode(sc.code)||(sc.code&&barcodes[sc.code])||(sc.code&&CAT.get(sc.code))||null;
   const name=(k&&k.name)||sc.name||'';
   if(pending&&pending.mode==='new'&&(+pending.pcs||+pending.ctn)&&String(pending.name).trim())queue.unshift(pending);
   pending={name,color:(k&&k.color)||'',unit:k?unitOf(k):'كرتونة',per:+(k&&k.per)||0,cat:(k&&k.cat)||(name?existingCat(name)||catOf(name):''),code:sc.code,pcs:0,ctn:0,heard:'باركود: '+(sc.code||txt),mode:'new',catTouched:!!(k&&k.cat)};
@@ -1069,7 +1096,7 @@ $('scanBtn').onclick=()=>openScan(txt=>{
 /* transfer screen: add the scanned item from the source warehouse balance */
 $('trScan').onclick=()=>openScan(txt=>{const sc=parseScan(txt),its=trFromItems();
   let it=findByCode(sc.code,its);
-  if(!it){const k=sc.code&&barcodes[sc.code];const nm=(k&&k.name)||sc.name;if(nm)it=its.find(i=>norm(i.name)===norm(nm)&&(!k||colorKey(i.color||'')===colorKey(k.color||'')))||its.find(i=>norm(i.name)===norm(nm))}
+  if(!it){const k=sc.code&&(barcodes[sc.code]||CAT.get(sc.code));const nm=(k&&k.name)||sc.name;if(nm)it=its.find(i=>norm(i.name)===norm(nm)&&(!k||colorKey(i.color||'')===colorKey(k.color||'')))||its.find(i=>norm(i.name)===norm(nm))}
   if(!it){toast('الكود ده مش متسجل على صنف في '+$('trFrom').value);return}
   pushLine(it,0,0)});
 
@@ -1178,10 +1205,19 @@ $('rsGo').onclick=async()=>{if(!isAdmin||!db)return;const M=$('rsMsg');
     try{localStorage.removeItem('jard.cur')}catch(e){}
     M.textContent=`اتصفّر: اتمسح ${cs.docs.length} جرد و ${tr.docs.length} إذن. الصفحة هتفتح من جديد…`;setTimeout(()=>location.reload(),1500)}
   catch(err){M.textContent='التصفير متمش. اتأكد إن قواعد الحماية الجديدة اترفعت.';$('rsGo').disabled=false}};
+$('catFile').onchange=async e=>{const f=e.target.files[0];if(!f||!db)return;const M=$('catMsg');
+  try{const d=JSON.parse(await f.text());const rows=(d.items||d).filter(r=>Array.isArray(r)&&r[0]&&r[1]);if(!rows.length)throw 0;
+    M.textContent='بيترفع…';const ops=[],size=600,nchunks=Math.ceil(rows.length/size);
+    for(let i=0;i<nchunks;i++)ops.push({path:'catalog/c'+String(i).padStart(3,'0'),data:{items:rows.slice(i*size,(i+1)*size)}});
+    const old=await db.collection('catalog').get();old.docs.forEach(x=>{if(+x.id.slice(1)>=nchunks)ops.push({path:'catalog/'+x.id,del:true})});
+    for(let i=0;i<ops.length;i+=5)await db.batch(ops.slice(i,i+5));
+    M.textContent=`اترفع ${rows.length.toLocaleString('en-US')} صنف ✓`}
+  catch(err){M.textContent='الملف ده مش مظبوط.'}};
 $('newCode').onclick=async()=>{if(!db)return;const a=new Uint32Array(1);crypto.getRandomValues(a);const code=String(100000+a[0]%900000);
   try{await db.doc('codes/'+code).set({t:Date.now()});toast('الرقم السري: '+code)}catch(e){toast('مقدرتش أطلع رقم')}};
 
 function start(){
+  db.collection('catalog').onSnapshot(s=>{const rows=[];s.docs.sort((a,b)=>a.id.localeCompare(b.id)).forEach(d=>{const x=d.data();if(x&&Array.isArray(x.items))for(const r of x.items)rows.push(r)});setCatalog(rows);if($('catInfo'))$('catInfo').textContent=rows.length?`الدليل فيه ${rows.length.toLocaleString('en-US')} صنف في ${new Set(rows.map(r=>r[2])).size} مجموعة.`:'لسه مفيش دليل أصناف.'},()=>{});
   db.collection('barcodes').onSnapshot(s=>{barcodes={};s.docs.forEach(d=>{const x=d.data();if(x&&x.code)barcodes[x.code]=x})},()=>{});
   let creating=false;
   const to=setTimeout(()=>sync('err','التحميل بطيء… اتأكد من النت'),10000);

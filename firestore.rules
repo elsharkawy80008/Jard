@@ -1,0 +1,57 @@
+rules_version = '2';
+// قواعد حماية تطبيق جرد المخازن — مجموعة الشرقاوي
+// انسخ الملف ده كله في Firestore Database > Rules ودوس Publish.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function owner() {
+      return signed() && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in ['OWNER_EMAIL'];
+    }
+    function me(uid) { return signed() && request.auth.uid == uid; }
+    function approved() {
+      return owner() || (signed()
+        && exists(/databases/$(db)/documents/users/$(request.auth.uid))
+        && get(/databases/$(db)/documents/users/$(request.auth.uid)).data.status == 'ok');
+    }
+    function codeOk(uid) {
+      let c = request.resource.data.code;
+      return c is string && c.size() == 6
+        && exists(/databases/$(db)/documents/codes/$(c))
+        && !exists(/databases/$(db)/documents/used/$(c))
+        && getAfter(/databases/$(db)/documents/used/$(c)).data.uid == uid;
+    }
+    function okFields() {
+      return request.resource.data.keys().hasOnly(['status', 'name', 'email', 't', 'code', 'via'])
+        && request.resource.data.name is string && request.resource.data.name.size() < 80;
+    }
+
+    // طلبات الدخول والمسموحلهم
+    match /users/{uid} {
+      allow get: if owner() || me(uid);
+      allow list: if owner();
+      allow create: if me(uid) && okFields()
+        && (request.resource.data.status == 'pending' || (request.resource.data.status == 'ok' && codeOk(uid)));
+      allow update: if owner() || (me(uid) && okFields() && resource.data.status == 'pending'
+        && (request.resource.data.status == 'pending' || (request.resource.data.status == 'ok' && codeOk(uid))));
+      allow delete: if owner();
+    }
+    // الأرقام السرية: صاحب التطبيق بس يشوفها
+    match /codes/{c} { allow read, write: if owner(); }
+    match /used/{c} {
+      allow read, delete: if owner();
+      allow create: if signed() && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(db)/documents/users/$(request.auth.uid)).data.code == c;
+    }
+    // بيانات الجرد: للمسموحلهم بس
+    match /counts/{cid} {
+      allow read, write: if approved();
+      match /items/{iid} { allow read, write: if approved(); }
+    }
+    match /team/{uid} {
+      allow read: if approved();
+      allow write: if approved() && (me(uid) || owner());
+    }
+    match /meta/{m} { allow read: if approved(); allow write: if owner(); }
+  }
+}

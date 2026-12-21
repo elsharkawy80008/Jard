@@ -352,6 +352,12 @@ tfoot td{font-weight:700;background:var(--steel)}
     <p class="help">ينفع ملف <b>attlog.dat</b> اللي بتنزّله من الجهاز على فلاشة (USB ← Download ← Attendance)، أو ملف Excel/CSV لتقرير الحركات من برنامج ZKTeco على الكمبيوتر. البرنامج بيعتبر أول بصمة في اليوم هي الحضور وآخر بصمة هي الانصراف، والتواريخ المكتوبة يوم/شهر/سنة.</p>
     <div id="importResult"></div>
   </div>
+  <div class="panel" id="mailPanel">
+    <h3>ربط إيميلات الموظفين مرة واحدة</h3>
+    <p style="margin:0 0 8px">الصق سطر لكل موظف: الكود وبعده الإيميل (مثلًا: <span dir="ltr">35040 name@gmail.com</span>).</p>
+    <textarea id="mailBulk" rows="5" dir="ltr" style="width:100%;box-sizing:border-box;font:14px monospace"></textarea>
+    <div class="tools" style="margin-top:8px"><button class="btn" type="button" id="mailGo">ربط الإيميلات</button></div>
+  </div>
   <div class="panel" id="mgrPanel">
     <h3>مديرين الفروع</h3>
     <p style="margin:0 0 8px">اختار موظف من الشغالين وخليه مدير فرع (أو من صفحة الموظف نفسه ← «مدير فرع؟»). مدير الفرع بيفتح أبلكيشن «بصمة الشرقاوي» بحسابه، ويقدر يحدد مكان فرعه ويضيف الناس اللي شغالة معاه. مبيشوفش مرتبات ولا أي فرع تاني.</p>
@@ -866,17 +872,18 @@ $('#cfgForm').onsubmit=async ev=>{ev.preventDefault();const p={};for(const[k,id]
 
 /* ---------- boot ---------- */
 addEventListener('hashchange',route);
-/* one-tap link: hr.html#link=<base64 JSON {code:email}> → owner confirms, emails get saved to the employees */
+/* bulk-link employee Google emails: "code email" per line (or old #link= base64 JSON) */
+async function linkMails(map){const byCode=c=>Object.values(S.emps).find(e=>String(e.code)===String(c));
+  const L=Object.entries(map).map(([c,mail])=>({e:byCode(c),c,mail:String(mail).trim().toLowerCase()}));
+  const miss=L.filter(x=>!x.e).map(x=>x.c);const ok=L.filter(x=>x.e);
+  if(!ok.length){toast('مفيش موظفين بالأكواد دي',true);return}
+  if(!await ask(`ربط إيميلات بصمة الموبايل لـ ${ok.length} موظف:\n`+ok.map(x=>`${x.e.name} ← ${x.mail}`).join('\n')+(miss.length?`\n(أكواد مش موجودة: ${miss.join('، ')})`:'')))return false;
+  let n=0;for(const x of ok){try{const old=x.e.email||'';const e={...x.e,email:x.mail};S.emps[e.id]=e;await put('employees/'+e.id,e);await syncStaff(e,old);n++}catch(err){toast('فشل '+x.e.name+': '+err.message,true)}}
+  toast(`✓ اتربط ${n} موظف — يقدروا يبصموا من الموبايل دلوقتي`);render();return true}
+$('#mailGo').onclick=async()=>{const map={};for(const ln of $('#mailBulk').value.split(/\n+/)){const c=(ln.match(/\d{3,}/)||[])[0],m=(ln.match(/[^\s@]+@[^\s@]+\.[^\s@]+/)||[])[0];if(c&&m)map[c]=m}
+  if(!Object.keys(map).length){toast('مفيش سطور فيها كود وإيميل',true);return}if(await linkMails(map))$('#mailBulk').value=''};
 (()=>{const m=location.hash.match(/^#link=(.+)$/);if(!m)return;let map;try{map=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))))}catch{return}
-  history.replaceState(null,'','#employees');
-  const iv=setInterval(async()=>{if(!S.ready||!db||!Object.keys(S.emps).length)return;clearInterval(iv);
-    const byCode=c=>Object.values(S.emps).find(e=>String(e.code)===String(c));
-    const L=Object.entries(map).map(([c,mail])=>({e:byCode(c),c,mail:String(mail).trim().toLowerCase()}));
-    const miss=L.filter(x=>!x.e).map(x=>x.c);const ok=L.filter(x=>x.e);
-    if(!ok.length){toast('مفيش موظفين بالأكواد دي',true);return}
-    if(!await ask(`ربط إيميلات بصمة الموبايل لـ ${ok.length} موظف:\n`+ok.map(x=>`${x.e.name} ← ${x.mail}`).join('\n')+(miss.length?`\n(أكواد مش موجودة: ${miss.join('، ')})`:'')))return;
-    let n=0;for(const x of ok){try{const old=x.e.email||'';const e={...x.e,email:x.mail};S.emps[e.id]=e;await put('employees/'+e.id,e);await syncStaff(e,old);n++}catch(err){toast('فشل '+x.e.name+': '+err.message,true)}}
-    toast(`✓ اتربط ${n} موظف — يقدروا يبصموا من الموبايل دلوقتي`);render()},400)})();
+  history.replaceState(null,'','#employees');const iv=setInterval(()=>{if(!S.ready||!db||!Object.keys(S.emps).length)return;clearInterval(iv);linkMails(map)},400)})();
 route();
 let timer;
 const gate=(t,x,btn)=>{$('#gT').textContent=t;$('#gX').textContent=x;$('#gIn').hidden=!btn;document.body.classList.add('locked')};

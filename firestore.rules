@@ -6,7 +6,7 @@ service cloud.firestore {
     function signed() { return request.auth != null; }
     function owner() {
       return signed() && request.auth.token.email_verified == true
-        && request.auth.token.email.lower() in ['OWNER_EMAIL'];
+        && request.auth.token.email.lower() in ['midoelsharkawy87@gmail.com'];
     }
     function me(uid) { return signed() && request.auth.uid == uid; }
     function approved() {

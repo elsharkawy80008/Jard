@@ -28,6 +28,29 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 #gate{display:none}body.locked #gate{display:grid;position:fixed;inset:0;z-index:99;place-items:center;background:var(--bg);padding:20px}body.locked>*:not(#gate):not(svg):not(script){display:none!important}
 #gate .gbox{text-align:center;max-width:360px}#gate button{margin-top:12px;background:#BF935B;color:#173537;border:0;border-radius:8px;padding:12px 22px;font-weight:700;cursor:pointer;min-height:48px}
 .dayp{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:14px;padding:2px 8px;background:var(--panel)}.dayp:has(input:checked){background:var(--gold);border-color:var(--gold);color:#173537;font-weight:700}
+
+#printHead{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  @page land{size:A4 landscape;margin:10mm}
+  body.land main{page:land}body.land #printHead{page:land}
+  :root{color-scheme:light!important}
+  body{background:#fff!important;color:#000!important;font-size:12px}
+  header,nav,#gate,.toast,.dlg,.noprint,.btn,button,input[type=file],.help,.panel:has(form),.panel:has(input[type=file]),#bridgePanel,.chk:has(#empShowAll){display:none!important}
+  #printHead{display:flex!important;align-items:center;gap:14px;border-bottom:3px solid #BF935B;padding-bottom:8px;margin-bottom:12px;color:#173537}
+  #printHead b{font-size:18px}#phTitle{font-size:15px;font-weight:700}#printHead small{margin-inline-start:auto;color:#555}
+  main{padding:0!important;max-width:none!important}
+  .bar{margin:0 0 8px!important}.bar h2{font-size:16px}
+  input,select{border:0!important;background:none!important;padding:0!important;min-height:0!important;width:auto!important;-webkit-appearance:none;appearance:none;color:#000!important;font-size:12px}
+  .panel,.kpi,.tw{box-shadow:none!important;border:1px solid #ccc!important;background:#fff!important;color:#000!important}.kpi{break-inside:avoid}
+  .kpi.net,.netline{background:#fff!important;color:#000!important;border:2px solid #173537!important}.kpi.net b,.netline b{color:#000!important}
+  table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #bbb!important;padding:3px 5px!important;color:#000!important}
+  thead{display:table-header-group!important}tr{break-inside:avoid}
+  .stack tr{display:table-row!important}.stack td{display:table-cell!important;padding:3px 5px!important;text-align:start}.stack td::before{display:none!important}
+  .tw,.scroll{overflow:visible!important}
+  .dayp{border:0!important;background:none!important;padding:0!important}.dayp:not(:has(input:checked)){display:none!important}.dayp input{display:none}
+  a{color:#000!important;text-decoration:none!important}
+}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -148,6 +171,7 @@ tfoot td{font-weight:700;background:var(--steel)}
 .mut{color:var(--mut)}.help{font-size:14px;color:var(--mut);margin:8px 0 0}
 .empty{padding:28px;text-align:center;color:var(--mut)}
 </style>
+<div id="printHead" aria-hidden="true"><svg viewBox="150 131 203 448" style="height:64px;width:auto"><use href="#lgsym" width="501.84" height="772.64"/></svg><div><b id="phCo">مجموعة الشرقاوي للمفروشات</b><div id="phTitle"></div></div><small id="phDate"></small></div>
 <main>
 
 <section id="v-home">
@@ -244,7 +268,7 @@ tfoot td{font-weight:700;background:var(--steel)}
 
 <section id="v-shifts">
   <div class="bar"><h2>مواعيد الحضور والانصراف</h2></div>
-  <div class="panel">
+  <div class="panel noprint">
     <h3>تطبيق ميعاد على أكتر من موظف</h3>
     <div class="grid">
       <div><label for="sh-start">الحضور</label><input type="time" id="sh-start" value="09:00"></div>
@@ -458,6 +482,18 @@ function compute(e,ym){
   M.ded=M.absAmt+M.unpaidAmt+M.lateAmt+M.earlyAmt+M.pen+M.advance+M.fixed;M.net=M.earn-M.ded;
   for(const k in M)M[k]=Math.round(M[k]*100)/100;
   return{e,T,M,days,adj,ym,loans}}
+
+/* ---------- printing: one button per screen, prints only that screen on the PC's printer ---------- */
+function doPrint(sec){const h=sec.querySelector('.bar h2');let t=h?h.textContent.trim():'';
+  const m=sec.querySelector('.bar input[type=month]');if(m&&m.value&&!t.includes(m.value))t+=' — '+m.value;
+  const sl=$('#slipBox');if(sec.id==='v-payroll'&&sl&&!sl.hidden){const n=sl.querySelector('h2,h3,b');t='قسيمة مرتب'+(n?' — '+n.textContent.trim():'')+' — '+V.month}
+  document.body.classList.toggle('land',(sec.id==='v-payroll'&&!(sl&&!sl.hidden))||sec.id==='v-attendance');
+  $('#phTitle').textContent=t;$('#phCo').textContent=S.cfg.company||'مجموعة الشرقاوي للمفروشات';
+  $('#phDate').textContent='طُبع: '+new Date().toLocaleString('ar-EG',{dateStyle:'medium',timeStyle:'short'});window.print()}
+document.querySelectorAll('main>section').forEach(sec=>{const bar=sec.querySelector('.bar');if(!bar)return;let tools=bar.querySelector('.tools');
+  if(!tools){tools=document.createElement('div');tools.className='tools';bar.appendChild(tools)}
+  const b=document.createElement('button');b.type='button';b.className='btn ghost';b.innerHTML='🖨 طباعة';b.setAttribute('aria-label','طباعة الصفحة دي');b.onclick=()=>doPrint(sec);tools.appendChild(b)});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='p'){const sec=document.querySelector('main>section.on');if(sec){e.preventDefault();doPrint(sec)}}});
 
 /* ---------- shifts ---------- */
 const shSel=new Set();

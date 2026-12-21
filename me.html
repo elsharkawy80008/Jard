@@ -37,6 +37,23 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
 .loc{border-radius:12px;padding:10px 12px;margin:8px 0;font-weight:700}.loc.no{background:#F6E3E6;color:#6B1D2A}.loc.yes{background:#E3F1EA;color:#1D5A44}
 .ppl li{gap:8px}.ppl small{display:block;color:#4A5B5C;font-weight:400}.ppl button{border:0;background:none;color:#6B1D2A;font:700 22px Cairo;padding:0 6px}
 .btn.full{width:100%;margin-top:10px}
+#tabs{display:flex;gap:6px;background:#fff;border:1px solid #E3DCC8;border-radius:14px;padding:5px}
+#tabs button{flex:1;border:0;background:none;border-radius:10px;padding:10px;font:800 16px Cairo;color:var(--brand);position:relative}
+#tabs button.on{background:var(--brand);color:var(--ivory)}
+.bdg{position:absolute;top:4px;inset-inline-end:10px;background:var(--wine);color:#fff;border-radius:10px;font:700 11px/18px Montserrat;min-width:18px;padding:0 5px}.bdg[hidden]{display:none}
+#chat{display:flex;flex-direction:column;gap:8px}#chat[hidden]{display:none}
+#cl{background:#fff;border:1px solid #E3DCC8;border-radius:16px;padding:10px;height:calc(100vh - 290px);min-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.cm{max-width:82%;align-self:flex-start;background:#EFEADB;border-radius:14px 14px 14px 4px;padding:6px 12px}
+.cm.me{align-self:flex-end;background:var(--brand);color:var(--ivory);border-radius:14px 14px 4px 14px}
+.cm .w{font-size:12px;font-weight:700;color:var(--wine)}.cm.me .w{display:none}
+.cm .x{white-space:pre-wrap;word-break:break-word}.cm .k{font-size:11px;opacity:.7;text-align:end;display:flex;gap:8px;justify-content:flex-end}
+.cm .k button{border:0;background:none;color:inherit;font:inherit;text-decoration:underline;padding:0}
+.cm img{display:block;max-width:100%;width:240px;height:auto;min-height:60px;border-radius:10px;margin:4px 0;background:#E3DCC8;cursor:zoom-in}
+.dd{align-self:center;font-size:12px;color:#4A5B5C;background:var(--ivory);border-radius:10px;padding:0 10px}
+#cf{display:flex;gap:8px;align-items:flex-end}#cf textarea{flex:1;min-width:0;resize:none;font:600 16px Cairo;padding:10px 12px;border:1px solid #D5CCB4;border-radius:12px;background:#fff;color:var(--brand)}
+#cf .ib{width:48px;height:48px;flex:none;border-radius:12px;border:1px solid var(--gold);background:#fff;display:grid;place-items:center;cursor:pointer;color:var(--brand)}
+#cf .ib.go{background:var(--brand);color:var(--ivory);border-color:var(--brand)}#cf svg{width:22px;height:22px}
+#pv{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px}#pv[hidden]{display:none}#pv img{max-width:100%;max-height:85vh}
 #inst{display:flex;gap:12px;align-items:center;background:var(--brand);color:var(--ivory);border-radius:16px;padding:12px 14px}
 #inst img{width:48px;height:48px;border-radius:12px;flex:none}#inst div{flex:1;line-height:1.4}#inst small{color:var(--sand);font-size:13px}
 #inst .btn{color:var(--brand);background:var(--gold);border-color:var(--gold);padding:8px 14px;white-space:nowrap}#inst .x{background:none;border:0;color:var(--sand);font-size:20px;padding:4px}
@@ -113,6 +130,13 @@ ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-betw
   <div id="inst" hidden><img src="bassma-192.png" alt=""><div><b>نزّل «بصمة الشرقاوي» على موبايلك</b><br><small id="instS">يبقى أيقونة لوحده على الشاشة ويفتح كأبلكيشن.</small></div><button class="btn" id="instB" type="button">تثبيت</button><button class="x" id="instX" type="button" aria-label="إخفاء">×</button></div>
   <div class="card" id="signin" hidden><p style="margin-top:0">ادخل بحساب جوجل بتاعك عشان تسجّل حضورك وانصرافك.</p><button class="btn gold" id="inBtn" type="button">ادخل بحساب جوجل</button></div>
   <div class="card" id="nolink" hidden><b>حسابك لسه مش مربوط بموظف.</b><p>ابعت الإيميل ده للمدير عشان يربطه بيك:</p><p dir="ltr" style="font-weight:700" id="myMail"></p><button class="btn" id="out1" type="button">دخول بحساب تاني</button></div>
+  <nav id="tabs" hidden><button type="button" id="tP" class="on">⏱ البصمة</button><button type="button" id="tC">💬 الدردشة<span class="bdg" id="cBdg" hidden></span></button></nav>
+  <section id="chat" hidden aria-label="دردشة الشركة">
+    <div id="cl" aria-live="polite"><div class="mut">بيحمّل…</div></div>
+    <form id="cf" autocomplete="off"><label class="ib" aria-label="صورة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><input type="file" id="cFile" accept="image/*" hidden></label><textarea id="cTx" rows="1" maxlength="1000" placeholder="اكتب رسالة…" aria-label="الرسالة"></textarea><button class="ib go" type="submit" aria-label="إرسال"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button></form>
+    <div class="mut">الرسايل بتظهر لكل موظفين الشركة وفريق الجرد. بيظهر آخر 30 يوم.</div>
+    <div id="pv" hidden role="dialog"><img id="pvI" alt=""><button class="btn gold" id="pvX" type="button">قفل</button></div>
+  </section>
   <div class="card" id="mgr" hidden>
     <h2>إدارة <span id="mgName"></span></h2><div class="mut">إنت مدير الفرع ده: حدد مكانه وضيف الناس اللي شغالة فيه.</div>
     <h3>📍 مكان الفرع</h3>
@@ -188,6 +212,37 @@ $('go').onclick=async()=>{if(busy)return;const last=mine.reduce((m,p)=>Math.max(
     else if(String(c).includes('permission'))say('التسجيل اترفض: إنت برّه النطاق أو ساعة الموبايل مش مظبوطة. ظبط الساعة أوتوماتيك وجرّب تاني.','err');
     else say('ماتسجلش، اتأكد من النت وجرّب تاني.','err')}
   finally{busy=false;$('go').disabled=false}};
+/* ---------- company chat (shared with the inventory app) ---------- */
+let CH=[],uidMe='',myName='',cSeen=+localStorage.cSeen||0,inChat=false,shown='';
+const cEsc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function tab(c){inChat=c;$('tP').classList.toggle('on',!c);$('tC').classList.toggle('on',c);$('chat').hidden=!c;
+  for(const id of shown.split(' '))if($(id))$(id).hidden=c;const bb=$('bossBar');if(bb)bb.hidden=c;if(c)rChat(true)}
+function rChat(scroll){const L=$('cl');if(inChat&&CH.length&&document.visibilityState==='visible'){cSeen=Math.max(cSeen,CH[CH.length-1].t||0);localStorage.cSeen=cSeen}
+  const un=CH.filter(m=>(m.t||0)>cSeen&&m.uid!==uidMe).length;$('cBdg').hidden=!un;$('cBdg').textContent=un>99?'99+':un;if(!inChat)return;
+  const near=L.scrollHeight-L.scrollTop-L.clientHeight<80;let day='';
+  L.innerHTML=CH.length?CH.map(m=>{const d=new Date(m.t||Date.now()),ds=d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});const sep=ds!==day?(day=ds,`<div class="dd">${cEsc(ds)}</div>`):'';const mine=m.uid===uidMe;
+    return sep+`<div class="cm${mine?' me':''}"><div class="w">${cEsc(m.name||'')}</div>${m.img?`<img data-ci="${cEsc(m.img)}" alt="صورة من ${cEsc(m.name||'')}"${m.w?` width="${+m.w}" height="${+m.h}"`:''}>`:''}${m.text?`<div class="x">${cEsc(m.text)}</div>`:''}<div class="k">${mine?`<button type="button" data-del="${cEsc(m.id)}">مسح</button>`:''}<span>${d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})}</span></div></div>`}).join(''):'<div class="mut" style="margin:auto">لسه مفيش رسايل. ابدأ إنت 👋</div>';
+  if(scroll||near)L.scrollTop=L.scrollHeight;
+  L.querySelectorAll('img[data-ci]').forEach(im=>cPic(im.dataset.ci).then(u=>{if(u){im.src=u;if(scroll||near)im.onload=()=>{L.scrollTop=L.scrollHeight}}}))}
+const pc=new Map();function cPic(id){if(!pc.has(id))pc.set(id,db.doc('chatimg/'+id).get().then(d=>d.exists?d.data().data:'').catch(()=>{pc.delete(id);return''}));return pc.get(id)}
+async function shrink(f){const src=URL.createObjectURL(f);try{const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=src});
+  for(const[side,q]of[[1280,.72],[1100,.62],[900,.55],[720,.5]]){const k=Math.min(1,side/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k);
+    const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);const u=c.toDataURL('image/jpeg',q);if(u.length<450000)return{u,w,h}}throw new Error('big')}finally{URL.revokeObjectURL(src)}}
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function startChat(u,name){uidMe=u.uid;myName=name||u.displayName||'';shown=['app','mgr'].filter(x=>!$(x).hidden).join(' ');$('tabs').hidden=false;
+  $('tP').onclick=()=>tab(false);$('tC').onclick=()=>tab(true);
+  db.collection('chat',['t','>',Date.now()-30*864e5]).onSnapshot(q=>{CH=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.t||0)-(b.t||0));rChat(false)},()=>{$('cl').innerHTML='<div class="mut" style="margin:auto">الدردشة مش متاحة دلوقتي.</div>'});
+  $('cf').onsubmit=e=>{e.preventDefault();const t=$('cTx').value.trim();if(!t)return;const id=nid();
+    db.doc('chat/'+id).set({uid:uidMe,name:myName,text:t.slice(0,1000),t:Date.now()}).catch(()=>alert('الرسالة ماتبعتتش. اتأكد من النت.'));$('cTx').value='';$('cTx').style.height='';rChat(true)};
+  $('cTx').oninput=e=>{e.target.style.height='';e.target.style.height=Math.min(120,e.target.scrollHeight)+'px'};
+  $('cFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let p;try{p=await shrink(f)}catch{alert('مقدرتش أفتح الصورة دي');return}
+    const id=nid(),t=Date.now(),tx=$('cTx').value.trim().slice(0,1000);pc.set(id,Promise.resolve(p.u));
+    db.batch([{path:'chatimg/'+id,data:{uid:uidMe,data:p.u,t}},{path:'chat/'+id,data:{uid:uidMe,name:myName,text:tx,img:id,w:p.w,h:p.h,t}}]).catch(()=>alert('الصورة ماتبعتتش.'));$('cTx').value='';rChat(true)};
+  $('cl').onclick=e=>{const im=e.target.closest('img[data-ci]');if(im&&im.src){$('pvI').src=im.src;$('pv').hidden=false;return}
+    const b=e.target.closest('[data-del]');if(!b||!confirm('تمسح الرسالة دي؟'))return;const m=CH.find(x=>x.id===b.dataset.del);
+    db.batch(m&&m.img?[{path:'chat/'+m.id,del:true},{path:'chatimg/'+m.img,del:true}]:[{path:'chat/'+b.dataset.del,del:true}]).catch(()=>alert('مقدرتش أمسحها'))};
+  $('pvX').onclick=()=>{$('pv').hidden=true;$('pvI').src=''};document.addEventListener('visibilitychange',()=>rChat(false))}
+
 /* ---------- branch manager ---------- */
 let M=null,site={},roster={},ppl=[];
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -231,6 +286,7 @@ function startMgr(m){M=m;
     if(!s.exists&&!m.exists){show('nolink');return}
     show([s.exists&&'app',m.exists&&'mgr'].filter(Boolean).join(' '));
     if(m.exists)startMgr(m.data());
+    startChat(u,(s.exists&&s.data().name)||(m.exists&&m.data().name)||u.displayName);
     if(!s.exists)return;
     staff=s.data();$('eName').textContent=staff.name||u.displayName||me;$('eInfo').textContent=[staff.code&&'كود '+staff.code,staff.job].filter(Boolean).join(' · ');
     db.collection('hr_sites').onSnapshot(q=>{sites=q.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.lat&&x.lng&&(!staff.site||x.id===staff.site));$('goS').textContent=sites.length?'لازم تكون جوه '+sites.map(x=>x.name).join(' أو '):'المدير لسه ماحددش مكان الفرع'},()=>{});

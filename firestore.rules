@@ -90,20 +90,22 @@ service cloud.firestore {
       allow write: if approved() && (me(uid) || owner());
     }
     // الدردشة: أي حد متوافق عليه يقرا ويكتب باسمه، ويمسح رسايله (وصاحب التطبيق يمسح أي رسالة)
+    // الدردشة: فريق الجرد + موظفين أبلكيشن البصمة + مديرين الفروع
+    function chatter() { return approved() || (vEmail() && exists(/databases/$(db)/documents/hr_staff/$(myEmail()))) || mgr(); }
     match /chat/{id} {
-      allow read: if approved();
-      allow create: if approved() && request.resource.data.uid == request.auth.uid
+      allow read: if chatter();
+      allow create: if chatter() && request.resource.data.uid == request.auth.uid
         && request.resource.data.text is string && request.resource.data.text.size() <= 1000
         && (request.resource.data.text.size() > 0 || request.resource.data.img is string)
         && request.resource.data.t is number && request.resource.data.keys().hasOnly(['uid','name','text','t','img','w','h']);
-      allow delete: if owner() || (approved() && resource.data.uid == request.auth.uid);
+      allow delete: if owner() || (chatter() && resource.data.uid == request.auth.uid);
     }
     // صور الدردشة (كل صورة في سجل لوحدها، مضغوطة)
     match /chatimg/{id} {
-      allow read: if approved();
-      allow create: if approved() && request.resource.data.uid == request.auth.uid
+      allow read: if chatter();
+      allow create: if chatter() && request.resource.data.uid == request.auth.uid
         && request.resource.data.data is string && request.resource.data.data.size() < 600000;
-      allow delete: if owner() || (approved() && resource.data.uid == request.auth.uid);
+      allow delete: if owner() || (chatter() && resource.data.uid == request.auth.uid);
     }
     match /meta/{m} { allow read: if approved(); allow write: if owner(); }
     // فودافون كاش: لصاحب التطبيق بس

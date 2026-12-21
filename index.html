@@ -1101,6 +1101,7 @@ function parseScan(t){t=digits(String(t||'')).trim();
   if(/^[A-Za-z0-9\-_.]{3,}$/.test(t))return{code:t,name:''};
   return{code:'',name:t}}
 function findByCode(code,list){if(!code)return null;return (list||items).find(i=>String(i.code||'')===code||String(i.bc||'')===code)||null}
+setTimeout(()=>{loadScanLib().catch(()=>{})},2500);
 async function loadScanLib(){if(window.Html5Qrcode)return;
   for(const u of ['html5-qrcode.min.js','https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js','https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js']){
     try{await new Promise((r,j)=>{const s=document.createElement('script');s.src=u;s.onload=r;s.onerror=j;document.head.appendChild(s)});if(window.Html5Qrcode)return}catch(e){}}
@@ -1114,13 +1115,13 @@ async function openScan(cb){scanCb=cb;$('scan').hidden=false;$('scanType').value
     const onRead=raw=>{if(!scanCb)return;const t=String(raw||'').trim();if(!t)return;
       if(t===last)hits++;else{last=t;hits=1}
       const d=digits(t).replace(/\s/g,''),known=CAT.has(d)||!!barcodes[d]||!!findByCode(d)||!!catByScan(d)||/^\s*[\[{]/.test(t);
-      const need=known?2:3;
+      const need=known?1:2;
       if(hits<need){$('scanMsg').textContent=`بيتأكد من القراءة… ${hits}/${need}`;return}
       try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}doneScan(t)};
     const qb=(w,h)=>({width:Math.max(200,Math.min(w-16,420)),height:Math.max(90,Math.min(h-16,150))});
-    try{await scanner.start({facingMode:'environment'},{fps:15,disableFlip:true,qrbox:qb,
-      videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080},advanced:[{focusMode:'continuous'}]}},onRead,()=>{})}
-    catch(e1){await scanner.start({facingMode:'environment'},{fps:15,disableFlip:true,qrbox:qb},onRead,()=>{})}
+    try{await scanner.start({facingMode:'environment'},{fps:30,disableFlip:true,qrbox:qb,
+      videoConstraints:{facingMode:'environment',width:{ideal:1280},height:{ideal:720},advanced:[{focusMode:'continuous'}]}},onRead,()=>{})}
+    catch(e1){await scanner.start({facingMode:'environment'},{fps:30,disableFlip:true,qrbox:qb},onRead,()=>{})}
     try{const cap=scanner.getRunningTrackCapabilities&&scanner.getRunningTrackCapabilities();$('scanTorch').hidden=!(cap&&cap.torch)}catch(e){}
     $('scanMsg').textContent='خلّي الباركود كله جوه المستطيل، وقرّب لحد ما الخطوط تبان واضحة'}
   catch(e){$('scanMsg').textContent='الكاميرا مش متاحة. اسمح للموقع يستخدم الكاميرا من إعدادات Chrome، أو اكتب الكود تحت.'}}

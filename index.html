@@ -1206,18 +1206,19 @@ $('rsGo').onclick=async()=>{if(!isAdmin||!db)return;const M=$('rsMsg');
     M.textContent=`اتصفّر: اتمسح ${cs.docs.length} جرد و ${tr.docs.length} إذن. الصفحة هتفتح من جديد…`;setTimeout(()=>location.reload(),1500)}
   catch(err){M.textContent='التصفير متمش. اتأكد إن قواعد الحماية الجديدة اترفعت.';$('rsGo').disabled=false}};
 $('catFile').onchange=async e=>{const f=e.target.files[0];if(!f||!db)return;const M=$('catMsg');
-  try{const d=JSON.parse(await f.text());const rows=(d.items||d).filter(r=>Array.isArray(r)&&r[0]&&r[1]);if(!rows.length)throw 0;
+  let d;try{d=JSON.parse(await f.text())}catch(e){M.textContent='الملف ده مش ملف الدليل، أو اتفتح ناقص. اختار دليل-الأصناف.json تاني.';return}
+  try{const rows=(Array.isArray(d)?d:(d.items||[])).filter(r=>Array.isArray(r)&&r[0]&&r[1]);if(!rows.length){M.textContent='الملف مفيهوش أصناف.';return}
     M.textContent='بيترفع…';const ops=[],size=600,nchunks=Math.ceil(rows.length/size);
-    for(let i=0;i<nchunks;i++)ops.push({path:'catalog/c'+String(i).padStart(3,'0'),data:{items:rows.slice(i*size,(i+1)*size)}});
+    for(let i=0;i<nchunks;i++)ops.push({path:'catalog/c'+String(i).padStart(3,'0'),data:{rows:rows.slice(i*size,(i+1)*size).map(r=>[r[0],r[1],r[2]||''].map(x=>String(x).replace(/\t/g,' ')).join('\t'))}});
     const old=await db.collection('catalog').get();old.docs.forEach(x=>{if(+x.id.slice(1)>=nchunks)ops.push({path:'catalog/'+x.id,del:true})});
     for(let i=0;i<ops.length;i+=5)await db.batch(ops.slice(i,i+5));
     M.textContent=`اترفع ${rows.length.toLocaleString('en-US')} صنف ✓`}
-  catch(err){M.textContent='الملف ده مش مظبوط.'}};
+  catch(err){M.textContent=err&&err.code==='permission-denied'?'Firebase رفض الرفع: لازم ترفع قواعد الحماية الجديدة الأول (Publish)، وبعدين اختار الملف تاني.':'الرفع متمش. اتأكد من النت وجرّب تاني.'}};
 $('newCode').onclick=async()=>{if(!db)return;const a=new Uint32Array(1);crypto.getRandomValues(a);const code=String(100000+a[0]%900000);
   try{await db.doc('codes/'+code).set({t:Date.now()});toast('الرقم السري: '+code)}catch(e){toast('مقدرتش أطلع رقم')}};
 
 function start(){
-  db.collection('catalog').onSnapshot(s=>{const rows=[];s.docs.sort((a,b)=>a.id.localeCompare(b.id)).forEach(d=>{const x=d.data();if(x&&Array.isArray(x.items))for(const r of x.items)rows.push(r)});setCatalog(rows);if($('catInfo'))$('catInfo').textContent=rows.length?`الدليل فيه ${rows.length.toLocaleString('en-US')} صنف في ${new Set(rows.map(r=>r[2])).size} مجموعة.`:'لسه مفيش دليل أصناف.'},()=>{});
+  db.collection('catalog').onSnapshot(s=>{const rows=[];s.docs.sort((a,b)=>a.id.localeCompare(b.id)).forEach(d=>{const x=d.data();if(x&&Array.isArray(x.rows))for(const r of x.rows)rows.push(String(r).split('\t'))});setCatalog(rows);if($('catInfo'))$('catInfo').textContent=rows.length?`الدليل فيه ${rows.length.toLocaleString('en-US')} صنف في ${new Set(rows.map(r=>r[2])).size} مجموعة.`:'لسه مفيش دليل أصناف.'},()=>{});
   db.collection('barcodes').onSnapshot(s=>{barcodes={};s.docs.forEach(d=>{const x=d.data();if(x&&x.code)barcodes[x.code]=x})},()=>{});
   let creating=false;
   const to=setTimeout(()=>sync('err','التحميل بطيء… اتأكد من النت'),10000);

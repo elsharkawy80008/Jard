@@ -394,9 +394,9 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
   </div>
   <div class="box">
     <h3>دليل الأصناف (من السيستم)</h3>
-    <p class="hint" style="color:var(--mut)">ملف فيه كود الصنف واسمه ومجموعته. بعد ما ترفعه، أي كود يتمسح أو يتقال بيجيب الصنف ومجموعته، والأسامي بتظهر كاقتراحات وإنت بتجرد.</p>
+    <p class="hint" style="color:var(--mut)">ملف الدليل، أو ملف Excel منسوخ من «شاشة الأصناف» في السيستم (أول صف فيه: رقم، الكود، الصنف، المجموعة). عمود «رقم» هو اللي مطبوع في باركود الملصقات، فبعد ما ترفعه أي ملصق يتمسح يجيب الصنف على طول. الملف بيتدمج مع الدليل، مش بيمسحه.</p>
     <p id="catInfo" style="font-weight:700">…</p>
-    <input type="file" id="catFile" accept=".json,application/json"><div id="catMsg" style="margin-top:6px;font-weight:700"></div>
+    <input type="file" id="catFile" accept=".json,.xlsx,.xls,.csv,.txt"><div id="catMsg" style="margin-top:6px;font-weight:700"></div>
   </div>
   <div class="box">
     <h3>رقم سري للدخول</h3>
@@ -602,9 +602,9 @@ function existingCat(name){const s=findSame(name);if(s&&s.cat)return s.cat;
   const auto=norm(catOf(name));const cats=[...new Set(items.map(i=>i.cat).filter(Boolean))];
   return cats.find(c=>norm(c)===auto)||cats.filter(c=>auto.startsWith(norm(c)+' ')).sort((a,b)=>b.length-a.length)[0]||''}
 /* ---------- item catalog from the company system (code, name, group) ---------- */
-const CAT=new Map();let CATL=[];
+const CAT=new Map(),NUM=new Map();let CATL=[];
 const ctoks=t=>norm(String(t).replace(/^\S{1,2}\s*-\s*/,'')).replace(/[*\-]/g,' ').split(' ').filter(Boolean).map(stem);
-function setCatalog(rows){CAT.clear();CATL=[];for(const [code,name,cat] of rows){const o={code:String(code),name,cat};CAT.set(o.code,o);CATL.push({...o,T:ctoks(name),G:ctoks(cat||'')})}}
+function setCatalog(rows){CAT.clear();NUM.clear();CATL=[];for(const [code,name,cat,num] of rows){const o={code:String(code),name,cat,num:String(num||'').trim()};CAT.set(o.code,o);if(o.num)NUM.set(o.num,o);CATL.push({...o,T:ctoks(name),G:ctoks(cat||'')})}}
 const STOPW=new Set(['كيلو','ك','كجم','قطعه','قطع','حته','لون','مقاس','عدد','سم','متر','و']);
 function catSearch(q,n){if(!CATL.length)return[];
   const qt=ctoks(q).filter(t=>t&&!STOPW.has(t));const word=qt.filter(t=>!/^\d+$/.test(t));if(!word.length)return[];
@@ -616,12 +616,12 @@ function catSearch(q,n){if(!CATL.length)return[];
     if(nameHits+grpHits>=need&&nameHits)res.push([nameHits*20+grpHits*8+num*5-Math.abs(c.T.length-word.length),c])}
   return res.sort((a,b)=>b[0]-a[0]).slice(0,n||4).map(x=>x[1])}
 /* a scanned code that isn't a system code: try the system code with leading zeros dropped, or inside the barcode */
-function catByScan(code){if(!code)return null;const c=String(code).trim();if(CAT.has(c))return CAT.get(c);
-  const z=c.replace(/^0+/,'');if(CAT.has(z))return CAT.get(z);
+function catByScan(code){if(!code)return null;const c=String(code).trim();if(NUM.has(c))return NUM.get(c);if(CAT.has(c))return CAT.get(c);
+  const z=c.replace(/^0+/,'');if(NUM.has(z))return NUM.get(z);if(CAT.has(z))return CAT.get(z);
   if(/^\d{8,14}$/.test(c)){const hits=CATL.filter(x=>x.code.length>=6&&c.includes(x.code));if(hits.length===1)return hits[0]}
   return null}
-function codeIn(text){for(const m of digits(text).match(/\d{5,10}/g)||[])if(CAT.has(m))return m;return''}
-function applyCat(it,c){if(it.code&&it.code!==c.code&&!CAT.has(it.code))it.bc=it.bc||it.code;it.name=c.name;it.code=c.code;it.cat=c.cat;it.catTouched=true;return it}
+function codeIn(text){const ms=digits(text).match(/\d{5,10}/g)||[];for(const m of ms)if(CAT.has(m))return m;for(const m of ms)if(NUM.has(m))return NUM.get(m).code;return''}
+function applyCat(it,c){if(it.code&&it.code!==c.code&&!CAT.has(it.code))it.bc=it.bc||it.code;if(!it.bc&&c.num)it.bc=c.num;it.name=c.name;it.code=c.code;it.cat=c.cat;it.catTouched=true;return it}
 
 function finish(p,heard){
   const it={name:String(p.name||'').trim(),color:String(p.color||'').trim(),unit:unitFrom(p.unit||'')||'كرتونة',pcs:+p.pcs||0,ctn:+p.ctn||0,per:+p.per||0,heard,mode:'new'};
@@ -850,7 +850,7 @@ function sysHits(q,skip){const cq=codeIn(q),bm=barcodes[digits(q).trim()];let cs
 const sysRows=cs=>cs.map(c=>`<div class="r sys"><span><b>${esc(c.name)}</b></span><span class="v num" dir="ltr">${esc(c.code)}</span><span class="q">${esc(c.cat)}</span><button class="btn gold sm" type="button" data-jc="${esc(c.code)}">جرّده</button></div>`).join('');
 function startFromCat(code){const c=CAT.get(code);if(!c)return;location.hash='store';
   if(pending&&pending.mode==='new'&&(+pending.pcs||+pending.ctn)&&String(pending.name).trim())queue.unshift(pending);
-  const su=findByCode(c.code);const bc=(Object.values(barcodes).find(b=>b.sys===c.code)||{}).code||(su&&su.bc)||'';
+  const su=findByCode(c.code);const bc=c.num||(Object.values(barcodes).find(b=>b.sys===c.code)||{}).code||(su&&su.bc)||'';
   pending={name:c.name,color:(su&&su.color)||'',unit:su?unitOf(su):'كرتونة',per:+(su&&su.per)||0,cat:c.cat,code:c.code,bc,pcs:0,ctn:0,heard:'من دليل السيستم',mode:'new',catTouched:true};
   setTimeout(()=>{showCard();$('card').scrollIntoView({behavior:'smooth',block:'start'});if(!$('fStore').value)toast('اختار المخزن فوق، وبعدين قول العدد');else toast(`«${c.name}» — قول أو اكتب العدد`)},80)}
 $('ans').addEventListener('click',e=>{const b=e.target.closest('[data-jc]');if(b)startFromCat(b.dataset.jc)});
@@ -1136,7 +1136,8 @@ $('scanBtn').onclick=()=>openScan(txt=>{
   const sc=parseScan(txt);const bm=sc.code&&barcodes[sc.code];const k=findByCode(sc.code)||(bm&&bm.sys&&(findByCode(bm.sys)||CAT.get(bm.sys)))||bm||catByScan(sc.code)||null;
   const name=(k&&k.name)||sc.name||'';
   if(pending&&pending.mode==='new'&&(+pending.pcs||+pending.ctn)&&String(pending.name).trim())queue.unshift(pending);
-  pending={name,color:(k&&k.color)||'',unit:k?unitOf(k):'كرتونة',per:+(k&&k.per)||0,cat:(k&&k.cat)||(name?existingCat(name)||catOf(name):''),code:CAT.has(sc.code)?sc.code:((k&&k.sys)||(k&&k.code&&k.code!==sc.code?k.code:'')||(k&&CAT.has(k.code)?k.code:'')||''),bc:CAT.has(sc.code)?((k&&k.bc)||''):sc.code,pcs:0,ctn:0,heard:'باركود: '+(sc.code||txt),mode:'new',catTouched:!!(k&&k.cat)};
+  pending={name,color:(k&&k.color)||'',unit:k?unitOf(k):'كرتونة',per:+(k&&k.per)||0,cat:(k&&k.cat)||(name?existingCat(name)||catOf(name):''),code:(k&&k.sys)||(k&&k.code&&CAT.has(k.code)?k.code:'')||(k&&k.code&&k.code!==sc.code?k.code:'')||(CAT.has(sc.code)?sc.code:''),bc:'',pcs:0,ctn:0,heard:'باركود: '+(sc.code||txt),mode:'new',catTouched:!!(k&&k.cat)};
+  pending.bc=pending.code===sc.code?((k&&k.bc)||(CAT.get(sc.code)||{}).num||''):sc.code;
   if(name&&!pending.per){const su=findSameUnit(pending);if(su)pending.per=+su.per}
   showCard();
   toast(name?`«${name}» — قول أو اكتب العدد`:`الكود ${sc.code||txt} مش في دليل الأصناف — اكتب جزء من اسم الصنف واختاره من الاقتراحات، وهيتربط بالكود ده`);
@@ -1153,7 +1154,7 @@ function rowsForExport(){
   const c=counts.find(c=>c.id===meta.current)||{};
   const sorted=items.slice().sort((a,b)=>(a.cat||'').localeCompare(b.cat||'','ar')||a.name.localeCompare(b.name,'ar',{numeric:true})||(a.color||'').localeCompare(b.color||'','ar'));
   return{c,sorted}}
-async function loadXLSX(){if(window.XLSX)return;await new Promise((r,j)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=r;s.onerror=j;document.head.appendChild(s)})}
+async function loadXLSX(){if(window.XLSX)return;for(const u of ['xlsx.full.min.js','https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js']){try{await new Promise((r,j)=>{const s=document.createElement('script');s.src=u;s.onload=r;s.onerror=j;document.head.appendChild(s)});if(window.XLSX)return}catch(e){}}throw new Error('xlsx')}
 $('xls').onclick=async()=>{
   if(!downloads){toast('التنزيل مش متاح هنا. استخدم «نسخ الملخص».');return}
   try{await loadXLSX()}catch(e){toast('مقدرتش أجهّز ملف Excel.');return}
@@ -1254,13 +1255,27 @@ $('rsGo').onclick=async()=>{if(!isAdmin||!db)return;const M=$('rsMsg');
     M.textContent=`اتصفّر: اتمسح ${cs.docs.length} جرد و ${tr.docs.length} إذن. الصفحة هتفتح من جديد…`;setTimeout(()=>location.reload(),1500)}
   catch(err){M.textContent='التصفير متمش. اتأكد إن قواعد الحماية الجديدة اترفعت.';$('rsGo').disabled=false}};
 $('catFile').onchange=async e=>{const f=e.target.files[0];if(!f||!db)return;const M=$('catMsg');
-  let d;try{d=JSON.parse(await f.text())}catch(e){M.textContent='الملف ده مش ملف الدليل، أو اتفتح ناقص. اختار دليل-الأصناف.json تاني.';return}
-  try{const rows=(Array.isArray(d)?d:(d.items||[])).filter(r=>Array.isArray(r)&&r[0]&&r[1]);if(!rows.length){M.textContent='الملف مفيهوش أصناف.';return}
+  let rows=[],note='';
+  if(/\.json$/i.test(f.name)){let d;try{d=JSON.parse(await f.text())}catch(e){M.textContent='الملف ده مش ملف الدليل، أو اتفتح ناقص.';return}
+    rows=(Array.isArray(d)?d:(d.items||[])).filter(r=>Array.isArray(r)&&r[0]&&r[1]).map(r=>[String(r[0]),r[1],r[2]||'',String(r[3]||'')])}
+  else{let A;try{M.textContent='بيقرا الملف…';await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});A=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''})}
+      catch(e){M.textContent='مقدرتش أقرا الملف ده. احفظه Excel أو CSV وجرّب تاني.';return}
+    const nm=x=>norm(String(x||'')).replace(/\s/g,'');let hi=-1,col={};
+    for(let i=0;i<Math.min(A.length,15)&&hi<0;i++){const h=A[i].map(nm);const f2=(...ks)=>h.findIndex(x=>ks.some(k=>x===nm(k)));
+      const c={num:f2('رقم','م','باركود','الباركود'),code:f2('الكود','كود','كود الصنف'),name:f2('الصنف','اسم الصنف'),cat:f2('المجموعة','المجموعه','الفئة','الفئه')};
+      if(c.code>=0&&(c.name>=0||c.num>=0)){hi=i;col=c}}
+    if(hi<0){M.textContent='مش لاقي عمود «الكود» في أول الملف. لازم أول صف يبقى فيه أسامي الأعمدة: رقم، الكود، الصنف، المجموعة.';return}
+    for(const r of A.slice(hi+1)){const code=digits(String(r[col.code]||'')).trim();if(!code)continue;const old=CAT.get(code)||{};
+      rows.push([code,String(col.name>=0?r[col.name]:'').trim()||old.name||'',String(col.cat>=0?r[col.cat]:'').trim()||old.cat||'',col.num>=0?digits(String(r[col.num]||'')).trim():(old.num||'')])}
+    /* merge: keep catalog items the sheet doesn't list */
+    const seen=new Set(rows.map(r=>r[0]));let kept=0;for(const o of CAT.values())if(!seen.has(o.code)){rows.push([o.code,o.name,o.cat,o.num||'']);kept++}
+    rows=rows.filter(r=>r[0]&&r[1]);note=` (منهم ${(rows.length-kept).toLocaleString('en-US')} من الملف${col.num>=0?' بأرقام الباركود':''})`}
+  try{if(!rows.length){M.textContent='الملف مفيهوش أصناف.';return}
     M.textContent='بيترفع…';const ops=[],size=600,nchunks=Math.ceil(rows.length/size);
-    for(let i=0;i<nchunks;i++)ops.push({path:'catalog/c'+String(i).padStart(3,'0'),data:{rows:rows.slice(i*size,(i+1)*size).map(r=>[r[0],r[1],r[2]||''].map(x=>String(x).replace(/\t/g,' ')).join('\t'))}});
+    for(let i=0;i<nchunks;i++)ops.push({path:'catalog/c'+String(i).padStart(3,'0'),data:{rows:rows.slice(i*size,(i+1)*size).map(r=>[r[0],r[1],r[2]||'',r[3]||''].map(x=>String(x).replace(/\t/g,' ')).join('\t'))}});
     const old=await db.collection('catalog').get();old.docs.forEach(x=>{if(+x.id.slice(1)>=nchunks)ops.push({path:'catalog/'+x.id,del:true})});
     for(let i=0;i<ops.length;i+=5)await db.batch(ops.slice(i,i+5));
-    M.textContent=`اترفع ${rows.length.toLocaleString('en-US')} صنف ✓`}
+    M.textContent=`اترفع ${rows.length.toLocaleString('en-US')} صنف ✓`+note;$('catFile').value=''}
   catch(err){M.textContent=err&&err.code==='permission-denied'?'Firebase رفض الرفع: لازم ترفع قواعد الحماية الجديدة الأول (Publish)، وبعدين اختار الملف تاني.':'الرفع متمش. اتأكد من النت وجرّب تاني.'}};
 $('newCode').onclick=async()=>{if(!db)return;const a=new Uint32Array(1);crypto.getRandomValues(a);const code=String(100000+a[0]%900000);
   try{await db.doc('codes/'+code).set({t:Date.now()});toast('الرقم السري: '+code)}catch(e){toast('مقدرتش أطلع رقم')}};

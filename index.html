@@ -605,6 +605,11 @@ function catSearch(q,n){const qt=ctoks(q);if(!qt.length||!CATL.length)return[];c
   for(const c of CATL){let sc=0,ws=0;for(const t of qt){if(c.T.some(x=>x===t||(t.length>2&&x.length>2&&(x.startsWith(t)||t.startsWith(x))))){sc++;if(!/^\d+$/.test(t))ws++}}
     if(sc>=need&&ws)res.push([sc*10-Math.abs(c.T.length-qt.length),c])}
   return res.sort((a,b)=>b[0]-a[0]).slice(0,n||3).map(x=>x[1])}
+/* a scanned code that isn't a system code: try the system code with leading zeros dropped, or inside the barcode */
+function catByScan(code){if(!code)return null;const c=String(code).trim();if(CAT.has(c))return CAT.get(c);
+  const z=c.replace(/^0+/,'');if(CAT.has(z))return CAT.get(z);
+  if(/^\d{8,14}$/.test(c)){const hits=CATL.filter(x=>x.code.length>=6&&c.includes(x.code));if(hits.length===1)return hits[0]}
+  return null}
 function codeIn(text){for(const m of digits(text).match(/\d{5,10}/g)||[])if(CAT.has(m))return m;return''}
 function applyCat(it,c){it.name=c.name;it.code=c.code;it.cat=c.cat;it.catTouched=true;return it}
 
@@ -1085,13 +1090,13 @@ $('scanOk').onclick=()=>{const v=$('scanType').value.trim();if(v)doneScan(v)};
 $('scanType').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('scanOk').click()}});
 /* store screen: open a card for the scanned item */
 $('scanBtn').onclick=()=>openScan(txt=>{
-  const sc=parseScan(txt);const k=findByCode(sc.code)||(sc.code&&barcodes[sc.code])||(sc.code&&CAT.get(sc.code))||null;
+  const sc=parseScan(txt);const k=findByCode(sc.code)||(sc.code&&barcodes[sc.code])||catByScan(sc.code)||null;
   const name=(k&&k.name)||sc.name||'';
   if(pending&&pending.mode==='new'&&(+pending.pcs||+pending.ctn)&&String(pending.name).trim())queue.unshift(pending);
   pending={name,color:(k&&k.color)||'',unit:k?unitOf(k):'كرتونة',per:+(k&&k.per)||0,cat:(k&&k.cat)||(name?existingCat(name)||catOf(name):''),code:sc.code,pcs:0,ctn:0,heard:'باركود: '+(sc.code||txt),mode:'new',catTouched:!!(k&&k.cat)};
   if(name&&!pending.per){const su=findSameUnit(pending);if(su)pending.per=+su.per}
   showCard();
-  toast(name?`«${name}» — قول أو اكتب العدد`:'كود جديد — قول اسم الصنف والعدد، وهيتربط بالكود ده');
+  toast(name?`«${name}» — قول أو اكتب العدد`:`الكود ${sc.code||txt} مش في دليل الأصناف — اكتب جزء من اسم الصنف واختاره من الاقتراحات، وهيتربط بالكود ده`);
   const f=name?$('cCtn').offsetParent?$('cCtn'):$('cPcs'):$('cName');if(f)f.focus()});
 /* transfer screen: add the scanned item from the source warehouse balance */
 $('trScan').onclick=()=>openScan(txt=>{const sc=parseScan(txt),its=trFromItems();

@@ -425,7 +425,7 @@ tfoot td{font-weight:700;background:var(--steel)}
 .dlg.on{display:flex}.dlg div{background:var(--panel);border-radius:10px;padding:20px;max-width:420px;width:100%}
 </style>
 <div class="toast" id="toast" role="status"></div>
-<div class="dlg" id="dlg"><div><p id="dlgMsg" style="margin-top:0"></p><div class="tools"><button class="btn red" id="dlgYes">أيوه</button><button class="btn ghost" id="dlgNo">لأ</button></div></div></div>
+<div class="dlg" id="dlg"><div><p id="dlgMsg" style="margin-top:0;white-space:pre-line"></p><div class="tools"><button class="btn red" id="dlgYes">أيوه</button><button class="btn ghost" id="dlgNo">لأ</button></div></div></div>
 
 <script>
 {
@@ -866,6 +866,17 @@ $('#cfgForm').onsubmit=async ev=>{ev.preventDefault();const p={};for(const[k,id]
 
 /* ---------- boot ---------- */
 addEventListener('hashchange',route);
+/* one-tap link: hr.html#link=<base64 JSON {code:email}> → owner confirms, emails get saved to the employees */
+(()=>{const m=location.hash.match(/^#link=(.+)$/);if(!m)return;let map;try{map=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))))}catch{return}
+  history.replaceState(null,'','#employees');
+  const iv=setInterval(async()=>{if(!S.ready||!db||!Object.keys(S.emps).length)return;clearInterval(iv);
+    const byCode=c=>Object.values(S.emps).find(e=>String(e.code)===String(c));
+    const L=Object.entries(map).map(([c,mail])=>({e:byCode(c),c,mail:String(mail).trim().toLowerCase()}));
+    const miss=L.filter(x=>!x.e).map(x=>x.c);const ok=L.filter(x=>x.e);
+    if(!ok.length){toast('مفيش موظفين بالأكواد دي',true);return}
+    if(!await ask(`ربط إيميلات بصمة الموبايل لـ ${ok.length} موظف:\n`+ok.map(x=>`${x.e.name} ← ${x.mail}`).join('\n')+(miss.length?`\n(أكواد مش موجودة: ${miss.join('، ')})`:'')))return;
+    let n=0;for(const x of ok){try{const old=x.e.email||'';const e={...x.e,email:x.mail};S.emps[e.id]=e;await put('employees/'+e.id,e);await syncStaff(e,old);n++}catch(err){toast('فشل '+x.e.name+': '+err.message,true)}}
+    toast(`✓ اتربط ${n} موظف — يقدروا يبصموا من الموبايل دلوقتي`);render()},400)})();
 route();
 let timer;
 const gate=(t,x,btn)=>{$('#gT').textContent=t;$('#gX').textContent=x;$('#gIn').hidden=!btn;document.body.classList.add('locked')};

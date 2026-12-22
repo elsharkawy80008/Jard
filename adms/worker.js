@@ -168,6 +168,7 @@ async function saveUsers(env, users) {
   }
   await commit(env, [{ update: { name: docName(env, "hr_device/users"), fields }, updateMask: { fieldPaths: paths } }]);
 }
+const PRESENCE = false;   // صاحب التطبيق لغى تأكيد التواجد — خليها true عشان ترجع
 let lastStatus = 0;
 let lastQ = 0;
 async function status(env, o) {
@@ -306,7 +307,7 @@ async function tick(env, force) {
   /* 1) this hour's check for everyone who is at work now */
   const today = cairo(now).date;
   let punchDocs = null, mob = null;
-  for (const [id, e] of Object.entries(C.emps)) {
+  for (const [id, e] of Object.entries(PRESENCE ? C.emps : {})) {   // تأكيد التواجد متوقف (PRESENCE = false)
     const mail = emailOf[id];
     if (!mail || e.active === false || e.notrack || owners.includes(mail) || !C.push[mail]) continue;
     const sh = shiftNow(e, now, C.cfg, C.hol); if (!sh) continue;
@@ -326,7 +327,7 @@ async function tick(env, force) {
   }
 
   /* 2) judge answers / timeouts → alerts to the general manager + the branch manager */
-  const pend = await query(env, "hr_check", "status", "EQUAL", "pending");
+  const pend = PRESENCE ? await query(env, "hr_check", "status", "EQUAL", "pending") : {};
   for (const [cid, c] of Object.entries(pend)) {
     let status = null, dist = null, site = c.site;
     if (c.ans) {

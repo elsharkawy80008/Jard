@@ -404,7 +404,7 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
   <h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">دردشة الفريق <button class="btn" type="button" id="chatSnd" style="font-size:14px;padding:6px 12px"></button></h2>
   <div class="box chatbox"><div id="chatList" aria-live="polite"><div class="empty">بيحمّل…</div></div>
     <form id="chatForm" class="row chatin" autocomplete="off"><label class="mic" id="chatPic" aria-label="صورة من الكاميرا أو المعرض" style="cursor:pointer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><input type="file" id="chatFile" accept="image/*" hidden></label><textarea id="chatTxt" rows="1" maxlength="1000" placeholder="اكتب رسالة…" aria-label="رسالة"></textarea><button class="mic" id="chatMic" type="button" hidden aria-label="اتكلم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="btn gold" type="submit">ابعت</button></form>
-    <p class="hint" style="color:var(--mut);margin:6px 0 0">الرسايل بتظهر لكل اللي شغالين على البرنامج. بيظهر آخر 30 يوم. زرار الكاميرا بيصوّر أو يختار صورة، واللي مكتوب في الخانة بيتبعت معاها.</p></div>
+    <p class="hint" style="color:var(--mut);margin:6px 0 0">الرسايل بتظهر لكل اللي شغالين على البرنامج. بيظهر آخر 3 أيام. زرار الكاميرا بيصوّر أو يختار صورة، واللي مكتوب في الخانة بيتبعت معاها.</p></div>
   <div id="picView" hidden role="dialog" aria-label="الصورة"><img id="picBig" alt=""><button class="btn gold" id="picClose" type="button">قفل</button></div>
 </section>
 <section id="vSet" hidden aria-label="الإعدادات">
@@ -1395,7 +1395,7 @@ $('newCode').onclick=async()=>{if(!db)return;const a=new Uint32Array(1);crypto.g
 
 function start(){
   db.collection('catalog').onSnapshot(s=>{const rows=[];s.docs.sort((a,b)=>a.id.localeCompare(b.id)).forEach(d=>{const x=d.data();if(x&&Array.isArray(x.rows))for(const r of x.rows)rows.push(String(r).split('\t'))});setCatalog(rows);if($('catInfo'))$('catInfo').textContent=rows.length?`الدليل فيه ${rows.length.toLocaleString('en-US')} صنف في ${new Set(rows.map(r=>r[2])).size} مجموعة.`:'لسه مفيش دليل أصناف.'},()=>{});
-  const since=Date.now()-30*864e5;
+  const since=Date.now()-3*864e5;
   let chLoaded=false;db.collection('chat',['t','>',since]).onSnapshot(s=>{const old=chLoaded,lastT=chat.length?chat[chat.length-1].t:0;chLoaded=true;
     chat=s.docs.map(d=>({id:d.id,...d.data(),pend:false})).sort((a,b)=>(a.t||0)-(b.t||0));
     if(s.metadata&&s.metadata.hasPendingWrites)chat.forEach(m=>{if(m.uid===me&&m.t>lastT)m.pend=true});

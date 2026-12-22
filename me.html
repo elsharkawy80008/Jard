@@ -178,7 +178,7 @@ main.tripping>:not(#tabs):not(#trip){display:none!important}
   <section id="chat" hidden aria-label="دردشة الشركة">
     <div id="cl" aria-live="polite"><div class="mut">بيحمّل…</div></div>
     <form id="cf" autocomplete="off"><label class="ib" aria-label="صورة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><input type="file" id="cFile" accept="image/*" hidden></label><textarea id="cTx" rows="1" maxlength="1000" placeholder="اكتب رسالة…" aria-label="الرسالة"></textarea><button class="ib go" type="submit" aria-label="إرسال"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button></form>
-    <div class="mut" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>الرسايل بتظهر لكل موظفين الشركة وفريق الجرد. بيظهر آخر 30 يوم.</span><button class="btn" type="button" id="cSnd" style="font-size:13px;padding:6px 10px;white-space:nowrap"></button></div>
+    <div class="mut" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>الرسايل بتظهر لكل موظفين الشركة وفريق الجرد. بيظهر آخر 3 أيام.</span><button class="btn" type="button" id="cSnd" style="font-size:13px;padding:6px 10px;white-space:nowrap"></button></div>
     <div id="pv" hidden role="dialog"><img id="pvI" alt=""><button class="btn gold" id="pvX" type="button">قفل</button></div>
   </section>
   <div class="card" id="mgr" hidden>
@@ -285,7 +285,7 @@ const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function startChat(u,name){uidMe=u.uid;myName=name||u.displayName||'';$('tabs').hidden=false;
   $('tP').onclick=()=>tab('punch');$('tC').onclick=()=>tab('chat');$('tT').onclick=()=>tab('trip');
   chatAlert.button($('cSnd'));if(location.hash==='#chat')setTimeout(()=>tab(true),0);
-  db.collection('chat',['t','>',Date.now()-30*864e5]).onSnapshot(q=>{const lastT=CH.length?CH[CH.length-1].t:0,first=!chLoaded;chLoaded=true;
+  db.collection('chat',['t','>',Date.now()-3*864e5]).onSnapshot(q=>{const lastT=CH.length?CH[CH.length-1].t:0,first=!chLoaded;chLoaded=true;
     CH=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.t||0)-(b.t||0));
     const fresh=first?[]:CH.filter(m=>m.t>lastT&&m.uid!==uidMe);
     if(fresh.length&&!(inChat&&document.visibilityState==='visible'&&document.hasFocus())){const m=fresh[fresh.length-1];chatAlert.ding();chatAlert.notify('💬 '+(m.name||'رسالة جديدة'),m.text?String(m.text).slice(0,90):'📷 صورة','bassma-192.png',()=>tab(true))}

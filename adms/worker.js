@@ -21,7 +21,7 @@ export default {
     const sn = url.searchParams.get("SN") || "";
     const text = (body, status = 200) => new Response(body, { status, headers: { "Content-Type": "text/plain" } });
 
-    if (ctx && Date.now() - lastTick > 180000) { lastTick = Date.now(); ctx.waitUntil(tick(env).catch(() => {})); }
+    if (ctx && Date.now() - lastTick > 600000) { lastTick = Date.now(); ctx.waitUntil(tick(env).catch(() => {})); }
     if (ctx && Date.now() - lastChat > 25000) { lastChat = Date.now(); ctx.waitUntil(chatTick(env).catch(() => {})); }
     if (path.startsWith("/__/auth") || path.startsWith("/__/firebase")) return fetch("https://jard-elsharkawy-b494b.firebaseapp.com" + url.pathname + url.search, req);
     if (/\.(html|js|png|webmanifest|css|json|ico)$/.test(path)) { const r = await fetch("https://elsharkawy80008.github.io/Jard" + url.pathname + url.search, { cf: { cacheTtl: 60 } }); const hd = new Headers(r.headers); ["content-encoding", "content-length", "x-frame-options"].forEach(k => hd.delete(k)); return new Response(await r.arrayBuffer(), { status: r.status, headers: hd }); }
@@ -61,7 +61,7 @@ export default {
       if (path === "/iclock/getrequest") {
         // every hour ask the device for its user list (names + fingerprint codes)
         // أمر من صاحب التطبيق للجهاز (مسموح بس: مسح موظف بالكود)
-        if (Date.now() - (globalThis.lc || 0) > 30000) { globalThis.lc = Date.now(); const c = await getDoc(env, "hr_device/cmd"); if (c && !c.sent && /^DATA DELETE USERINFO PIN=\d+$/.test(c.cmd || "")) { await patch(env, "hr_device/cmd", { sent: Date.now() }); return text("C:" + (c.n || 7) + ":" + c.cmd + "\n"); } }
+        if (Date.now() - (globalThis.lc || 0) > 600000) { globalThis.lc = Date.now(); const c = await getDoc(env, "hr_device/cmd"); if (c && !c.sent && /^DATA DELETE USERINFO PIN=\d+$/.test(c.cmd || "")) { await patch(env, "hr_device/cmd", { sent: Date.now() }); return text("C:" + (c.n || 7) + ":" + c.cmd + "\n"); } }
         if (Date.now() - lastQ > 3600000) { lastQ = Date.now(); return text("C:101:DATA QUERY USERINFO\n"); }
         await status(env, { ok: true, err: "", model: sn, pc: "ADMS (من الجهاز مباشرة)" });
         return text("OK");
@@ -420,7 +420,7 @@ async function sendTo(env, v, emails, msg) {
 
 /* ---- rep car stopped > 5 min in shift → push with the map link to the general manager (phone + desktop) ---- */
 async function stopTick(env, C, owners, v, now) {
-  const L = await query(env, "hr_stops", "from", "GREATER_THAN", now - 6 * 3600000); let n = 0, cp = null;
+  const L = await query(env, "hr_stops", "t", "GREATER_THAN", now - 15 * 60000); let n = 0, cp = null;
   for (const [id, s] of Object.entries(L)) {
     if (!s.email || (s.t || 0) - (s.from || 0) < 5 * 60000) continue;
     const st = C.staff[s.email], e = st && C.emps[st.emp]; if (!e || !shiftNow(e, s.from, C.cfg, C.hol)) continue;
@@ -438,14 +438,14 @@ async function stopTick(env, C, owners, v, now) {
 }
 
 /* ---- chat → push to every phone that turned notifications on (except the sender) ---- */
-let lastChat = 0, pushCache = null;
+let lastChat = 0, pushCache = null, lastChatT = 0;
 const seenChat = new Set();
 async function chatTick(env) {
   const now = Date.now();
-  const msgs = await query(env, "chat", "t", "GREATER_THAN", now - 5 * 60000);
+  const msgs = await query(env, "chat", "t", "GREATER_THAN", Math.max(now - 3 * 60000, lastChatT)); for (const m of Object.values(msgs)) lastChatT = Math.max(lastChatT, (m.t || 0) - 60000);
   const fresh = Object.entries(msgs).filter(([id]) => !seenChat.has(id));
   if (!fresh.length) return 0;
-  if (!pushCache || now - pushCache.t > 2 * 60000) pushCache = { t: now, subs: { ...(await listCol(env, "hr_push")), ...(await listCol(env, "chat_push")) } };
+  if (!pushCache || now - pushCache.t > 15 * 60000) pushCache = { t: now, subs: { ...(await listCol(env, "hr_push")), ...(await listCol(env, "chat_push")) } };
   const v = await vapidKeys(env);
   let n = 0;
   for (const [id, m] of fresh.sort((a, b) => a[1].t - b[1].t)) {

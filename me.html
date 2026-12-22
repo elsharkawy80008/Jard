@@ -250,7 +250,9 @@ $('go').onclick=async()=>{if(busy)return;const last=mine.reduce((m,p)=>Math.max(
     await db.doc('hr_mpunch/'+id).save(rec);
     if(!mine.some(p=>p.t===rec.t)){mine.push(rec);renderToday()}say(`✓ اتسجل ${kind} الساعة ${hm(rec.t)} — ${near.s.name}`,'ok');try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
   }catch(e){const c=e&&e.code;
-    if(c===1)say('لازم تسمح بالموقع: من علامة القفل جنب العنوان ← الأذونات ← الموقع ← سماح.','err');
+    if(c===1)say(/iphone|ipad|ipod/i.test(navigator.userAgent)
+      ?'لازم تسمح بالموقع (آيفون): ١) الإعدادات ← الخصوصية والأمان ← خدمات الموقع ← شغّلها، وانزل لـ «مواقع سفاري» ← «أثناء استخدام التطبيق» وشغّل «الموقع الدقيق». ٢) ارجع لسفاري ودوس ⋯ أو ᴀA جنب العنوان ← إعدادات موقع الويب ← الموقع ← سماح. ٣) اعمل تحديث للصفحة ودوس تسجيل تاني.'
+      :'لازم تسمح بالموقع: من علامة القفل جنب العنوان ← الأذونات ← الموقع ← سماح. ولو مقفول خالص: إعدادات الموبايل ← الموقع ← شغّله.','err');
     else if(c===2||c===3)say('مش قادر يحدد مكانك دلوقتي. شغّل الـ GPS وجرّب تاني.','err');
     else if(String(c).includes('permission'))say('التسجيل اترفض: إنت برّه النطاق أو ساعة الموبايل مش مظبوطة. ظبط الساعة أوتوماتيك وجرّب تاني.','err');
     else say('ماتسجلش، اتأكد من النت وجرّب تاني.','err')}

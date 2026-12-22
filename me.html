@@ -150,6 +150,7 @@ main.tripping>:not(#tabs):not(#trip){display:none!important}
   <div class="card" id="chk" hidden><b>⏱ أكّد إنك في الفرع</b><div class="cd" id="chkT">10:00</div><button class="btn" type="button" id="chkGo">📍 أنا في الفرع — أكّد</button><div id="chkM" style="margin-top:8px"></div></div>
   <div class="card" id="notif" hidden><b>🔔 فعّل الإشعارات</b><div class="mut" id="notifS">عشان يوصلك «تأكيد التواجد» والتنبيهات حتى والأبلكيشن مقفول.</div><button class="btn gold full" type="button" id="notifGo">تفعيل الإشعارات</button></div>
   <div class="card" id="tone" hidden><b>🔊 نغمة «الشرقاوي» للإشعارات</b><div class="mut">جوه الأبلكيشن الرنة شغالة لوحدها. عشان الإشعار يرن بنفس النغمة والأبلكيشن مقفول: نزّل النغمة، وبعدين من <b>الإعدادات ← التطبيقات ← بصمة الشرقاوي</b> (أو Chrome) <b>← الإشعارات ← الصوت</b> واختار <b>sharkawy</b>. وعلّي صوت الإشعارات والوسائط في الموبايل.</div><div style="display:flex;gap:8px;margin-top:8px"><a class="btn gold" href="sharkawy.mp3" download="sharkawy.mp3" style="flex:1;text-align:center">⬇️ نزّل النغمة</a><button class="btn" type="button" id="toneT">🔊 اسمعها</button><button class="btn" type="button" id="toneOk">تمام</button></div></div>
+  <div class="card" id="trk" hidden style="border-color:#2f6f4f;background:#EEF7F1"><b>📍 متابعة الوقفات شغالة</b><div class="mut" id="trkS">طول ساعات الشغل خلي الأبلكيشن مفتوح والشاشة منوّرة. أي وقفة للعربية أكتر من 5 دقايق بتتسجل بمكانها.</div></div>
   <section id="trip" hidden aria-label="المشاوير">
     <div class="tk"><button type="button" id="tkV">📍 زيارة</button><button type="button" id="tkD" class="dl">📦 تسليم</button></div>
     <div class="tk"><button type="button" id="tkO" style="min-height:60px;font-size:17px;background:#4A5B5C">🚗 عداد العربية</button><button type="button" id="tkF" style="min-height:60px;font-size:17px;background:#8a6a2f">⛽ بنزين</button></div>
@@ -328,6 +329,23 @@ function rTrips(){const td=ymd(new Date()),L=TR.filter(x=>ymd(new Date(x.t))===t
   const fu=FU.filter(x=>ymd(new Date(x.t))===td).sort((a,b)=>b.t-a.t),car=fu.map(x=>`<li><span><b>${x.kind==='fuel'?'⛽ بنزين '+x.liters+' لتر — '+x.amount+' ج.م':'🚗 العداد'}</b><small>${x.km} كم</small></span><b>${hm(x.t)}</b></li>`).join('');
   $('trL').innerHTML=L.length?L.map(x=>`<li><span><b>${x.kind==='delivery'?'📦':'📍'} ${cEsc(x.client)}</b><small>${x.kind==='delivery'?'استلم: '+cEsc(x.signer)+' · ':''}${cEsc(x.note||'')}</small><small><a href="https://maps.google.com/?q=${x.lat},${x.lng}" target="_blank" rel="noopener">الخريطة</a> · ${(x.imgs||[]).length} صورة${x.sig?' · ✍ موقّع':''}</small></span><b>${hm(x.t)}</b></li>`).join(''):'';if(car)$('trL').insertAdjacentHTML('beforeend',car);if(!L.length&&!car)$('trL').innerHTML='<li class="mut">لسه مفيش.</li>'}
 
+/* ---------- rep stops: during shift hours, a stop longer than 5 minutes is recorded with its place ---------- */
+let trkW=null,trkLock=null,anc=null,stopId=null,stopUp=0;
+function onShift(){const h=staff&&staff.sh;if(!h)return false;const n=new Date(),m=n.getHours()*60+n.getMinutes(),tm=x=>{const[a,b]=String(x).split(':').map(Number);return a*60+(b||0)};
+  const s=tm(h.s||'09:00'),e=tm(h.e||'17:00'),off=(h.off||[]).map(Number);
+  if(e>s)return !off.includes(n.getDay())&&m>=s&&m<e;
+  if(m>=s)return !off.includes(n.getDay());const y=(n.getDay()+6)%7;return m<e&&!off.includes(y)}
+async function wake(){try{if('wakeLock' in navigator&&!trkLock&&document.visibilityState==='visible'){trkLock=await navigator.wakeLock.request('screen');trkLock.addEventListener('release',()=>{trkLock=null})}}catch(e){}}
+function trkPos(g){const {latitude:lat,longitude:lng,accuracy:acc}=g.coords,now=Date.now();if(acc>120)return;
+  if(!anc||dist(anc.lat,anc.lng,lat,lng)>Math.max(80,acc)){if(stopId){db.doc('hr_stops/'+stopId).update({t:now,to:now}).catch(()=>{});stopId=null}anc={lat,lng,acc,t:now};return}
+  if(!stopId&&now-anc.t>=5*60000){stopId=me.replace(/[^a-z0-9]/gi,'_')+'_'+anc.t;stopUp=now;
+    db.doc('hr_stops/'+stopId).save({email:me,emp:staff.emp||'',name:staff.name||'',site:staff.site||'',lat:+anc.lat.toFixed(6),lng:+anc.lng.toFixed(6),acc:Math.round(anc.acc),from:anc.t,t:now}).catch(()=>{stopId=null})}
+  else if(stopId&&now-stopUp>=2*60000){stopUp=now;db.doc('hr_stops/'+stopId).update({t:now}).catch(()=>{})}}
+function trkRun(){const on=onShift()&&navigator.geolocation;$('trk').hidden=!on;
+  if(on&&trkW==null){trkW=navigator.geolocation.watchPosition(trkPos,e=>{$('trkS').textContent=e.code===1?'لازم تسمح بالموقع للأبلكيشن عشان متابعة الوقفات.':'مش لاقي الموقع. اتأكد إن اللوكيشن شغال.'},{enableHighAccuracy:true,maximumAge:15000,timeout:60000});wake()}
+  else if(!on&&trkW!=null){navigator.geolocation.clearWatch(trkW);trkW=null;anc=null;stopId=null;try{trkLock&&trkLock.release()}catch(e){}}
+  else if(on)wake()}
+function startTrack(){trkRun();setInterval(trkRun,60000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')trkRun()})}
 /* ---------- rep car: odometer + fuel ---------- */
 let FU=[],fuKind='fuel',fuPic='';
 function startFuel(){db.collection('hr_fuel',['email','==',me]).onSnapshot(q=>{FU=q.docs.map(d=>({id:d.id,...d.data()}));rTrips()},()=>{});
@@ -361,7 +379,7 @@ async function enablePush(ask){
   if(sub&&sub.options&&sub.options.applicationServerKey&&b64u(sub.options.applicationServerKey)!==key){await sub.unsubscribe();sub=null}
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(key)});
   const j=sub.toJSON(),sig=j.endpoint+'|'+me+'|'+uidMe;
-  const mob=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);if(!mob&&uidMe){await db.doc('chat_push/'+chatPush.key(uidMe,j.endpoint)).save({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,uid:uidMe,t:Date.now()});return 'ok'}
+  const mob=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);if(!mob&&uidMe){await db.doc('chat_push/'+chatPush.key(uidMe,j.endpoint)).save({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,uid:uidMe,email:me,t:Date.now()});return 'ok'}
   if(localStorage.pushSig!==sig||Date.now()-(+localStorage.pushT||0)>7*864e5){await db.doc('hr_push/'+me).save({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,uid:uidMe||'',t:Date.now()});localStorage.pushSig=sig;localStorage.pushT=Date.now()}
   return 'ok'}
 async function rNotif(ask){const n=$('notif');let r;try{r=await enablePush(ask)}catch(e){r='err'}
@@ -449,7 +467,7 @@ function startMgr(m){M=m;
     if(s.exists)db.collection('hr_check',['email','==',me]).onSnapshot(q=>{myChecks={};q.docs.forEach(d=>myChecks[d.id]=d.data());rChk()},()=>{});
     startChat(u,(s.exists&&s.data().name)||(m.exists&&m.data().name)||u.displayName);
     if(!s.exists)return;
-    staff=s.data();if(staff.rep||/مندوب/.test(staff.job||''))startTrips();$('eName').textContent=staff.name||u.displayName||me;$('eInfo').textContent=[staff.code&&'كود '+staff.code,staff.job].filter(Boolean).join(' · ');
+    staff=s.data();if(staff.rep||/مندوب/.test(staff.job||'')){startTrips();startTrack()}$('eName').textContent=staff.name||u.displayName||me;$('eInfo').textContent=[staff.code&&'كود '+staff.code,staff.job].filter(Boolean).join(' · ');
     db.collection('hr_sites').onSnapshot(q=>{sites=q.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.lat&&x.lng&&(!staff.site||x.id===staff.site));$('goS').textContent=sites.length?'لازم تكون جوه '+sites.map(x=>x.name).join(' أو '):'المدير لسه ماحددش مكان الفرع'},()=>{});
     db.collection('hr_mpunch',['email','==',me]).onSnapshot(q=>{mine=q.docs.map(d=>d.data());renderToday()},()=>{});
   })})();

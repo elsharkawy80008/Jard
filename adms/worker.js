@@ -336,6 +336,7 @@ async function tick(env, force) {
     await sendTo(env, vapid, owners, { title: "📊 التقرير الأسبوعي", body: "دوس هنا يتعمل التقرير PDF والنسخة الاحتياطية ويتبعتوا على إيميلك", url: "report.html?auto=1", tag: "weekly", need: true });
     run.weekly = true;
   }
+  try { run.stops = await stopTick(env, C, owners, vapid, now); } catch (e) { run.stopErr = String(e.message || e); }
   lastRun = run;
   return run;
 }
@@ -395,6 +396,25 @@ async function sendTo(env, v, emails, msg) {
       if (r.status === 404 || r.status === 410) { await removeDoc(env, "hr_push/" + m); delete cache.push[m]; }
     } catch (e) { /* one bad phone must not stop the others */ }
   }
+}
+
+/* ---- rep car stopped > 5 min in shift → push with the map link to the general manager (phone + desktop) ---- */
+async function stopTick(env, C, owners, v, now) {
+  const L = await query(env, "hr_stops", "from", "GREATER_THAN", now - 6 * 3600000); let n = 0, cp = null;
+  for (const [id, s] of Object.entries(L)) {
+    if (!s.email || (s.t || 0) - (s.from || 0) < 5 * 60000) continue;
+    const st = C.staff[s.email], e = st && C.emps[st.emp]; if (!e || !shiftNow(e, s.from, C.cfg, C.hol)) continue;
+    if (!(await createOnce(env, "hr_secret/st_" + id, { t: now }))) continue;
+    const msg = { title: "🚚 " + (s.name || "المندوب") + " واقف من " + hm12(s.from), body: "العربية واقفة أكتر من 5 دقايق. دوس تشوف المكان على الخريطة.", url: "https://maps.google.com/?q=" + s.lat + "," + s.lng, tag: "stop-" + id, need: true };
+    await sendTo(env, v, owners, msg);
+    if (!cp) cp = await listCol(env, "chat_push");
+    for (const sub of Object.values(cp)) {
+      if (!sub.endpoint || !owners.includes(String(sub.email || "").toLowerCase())) continue;
+      try { await fetch(sub.endpoint, { method: "POST", body: await encrypt(JSON.stringify(msg), sub.p256dh, sub.auth), headers: { Authorization: await vapidAuth(sub.endpoint, v), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "900", Urgency: "high" } }); } catch (e) {}
+    }
+    n++;
+  }
+  return n;
 }
 
 /* ---- chat → push to every phone that turned notifications on (except the sender) ---- */

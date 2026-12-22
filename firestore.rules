@@ -214,12 +214,23 @@ service cloud.firestore {
     match /chat_push/{id} {
       allow read: if owner();
       allow create, update: if chatter() && id.split('~')[0] == request.auth.uid && request.resource.data.uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['endpoint','p256dh','auth','uid','t'])
+        && request.resource.data.keys().hasOnly(['endpoint','p256dh','auth','uid','email','t'])
+        && (!('email' in request.resource.data) || request.resource.data.email == '' || (vEmail() && request.resource.data.email == myEmail()))
         && request.resource.data.endpoint is string && request.resource.data.endpoint.matches('https://.*');
       allow delete: if owner() || (signed() && id.split('~')[0] == request.auth.uid);
     }
     // خط سير المندوب: الزيارات والتسليمات بالمكان والصور وتوقيع المستلم
     function isStaff() { return vEmail() && exists(/databases/$(db)/documents/hr_staff/$(myEmail())); }
+    // وقفات عربية المندوب أكتر من 5 دقايق في ساعات الشغل (المكان بس، مش خط سير كامل)
+    match /hr_stops/{id} {
+      allow read: if owner() || (mgr() && resource.data.site == mySite()) || (vEmail() && resource.data.email == myEmail());
+      allow create: if isStaff() && request.resource.data.email == myEmail()
+        && request.resource.data.keys().hasOnly(['email','emp','name','site','lat','lng','acc','from','t'])
+        && request.resource.data.lat is number && request.resource.data.lng is number && request.resource.data.from is int;
+      allow update: if vEmail() && resource.data.email == myEmail()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['t','to']);
+      allow delete: if owner();
+    }
     match /hr_trips/{id} {
       allow read: if owner() || (vEmail() && resource.data.email == myEmail()) || (mgr() && resource.data.site == mySite());
       allow create: if isStaff()

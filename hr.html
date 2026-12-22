@@ -503,6 +503,7 @@ async function setAttDay(empId,ds,val){const id=attId(empId,ds.slice(0,7));const
 
 /* ---------- payroll engine ---------- */
 const tmin=t=>{const[h,m]=String(t).split(':');return(+h)*60+(+m||0)};
+const shOf=e=>({s:e.start||'09:00',e:e.end||'17:00',off:(e.off||[]).map(Number)});
 const isNight=e=>tmin(e.end||'17:00')<=tmin(e.start||'09:00');
 function dayCalc(e,cin,cout,grace,otmin){let s=tmin(e.start||'09:00'),en=tmin(e.end||'17:00');const n=en<=s;if(n)en+=1440;let i=tmin(cin);if(n&&i<s-360)i+=1440;const late=i-s>grace?i-s:0;let early=0,ot=0;if(cout){let o=tmin(cout);if(o<i)o+=1440;early=en-o>grace?en-o:0;ot=o-en>=otmin?o-en:0}return[late,early,ot]}
 const worked=(a,b)=>{let i=tmin(a),o=tmin(b);if(o<i)o+=1440;return o-i};
@@ -566,7 +567,7 @@ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='p'){
 async function syncStaff(e,oldMail){try{
   if(oldMail&&oldMail!==e.email)await db.doc('hr_staff/'+oldMail).delete();
   const keep=(S.staff[e.email]||{});
-  if(e.email&&e.active!==false)await db.doc('hr_staff/'+e.email).set({emp:e.id,code:e.code||'',name:e.name,job:e.job||'',...(e.rep?{rep:true}:{}),...(keep.site?{site:keep.site}:{}),...(keep.by?{by:keep.by}:{})});
+  if(e.email&&e.active!==false)await db.doc('hr_staff/'+e.email).set({emp:e.id,code:e.code||'',name:e.name,job:e.job||'',sh:shOf(e),...(e.rep?{rep:true}:{}),...(keep.site?{site:keep.site}:{}),...(keep.by?{by:keep.by}:{})});
   else if(e.email)await db.doc('hr_staff/'+e.email).delete()}catch(err){toast('ربط حساب الموبايل فشل: '+err.message,true)}}
 S.sites={};S.mp={};S.staff={};S.mgrs={};S.roster=null;S.chk={};S.push={};
 /* ---------- trips (خط سير المندوبين) ---------- */
@@ -626,7 +627,7 @@ async function syncMgr(e,site){try{
   for(const[m,x]of Object.entries(S.mgrs))if(x.emp===e.id&&(m!==e.email||!site))await db.doc('hr_managers/'+m).delete();
   if(site){if(!e.email){toast('عشان يبقى مدير فرع لازم تكتب إيميل جوجل بتاعه',true);return}
     await db.doc('hr_managers/'+e.email).set({name:e.name,site,emp:e.id,job:e.job||''});
-    if(e.active!==false)await db.doc('hr_staff/'+e.email).set({emp:e.id,code:e.code||'',name:e.name,job:e.job||'',site})}}catch(err){toast('صلاحية المدير متحفظتش: '+err.message,true)}}
+    if(e.active!==false)await db.doc('hr_staff/'+e.email).set({emp:e.id,code:e.code||'',name:e.name,job:e.job||'',sh:shOf(e),...(e.rep?{rep:true}:{}),site})}}catch(err){toast('صلاحية المدير متحفظتش: '+err.message,true)}}
 function rMgr(){const b=$('#mgrRows');if(!b)return;const sel=$('#mg-site');if(sel&&document.activeElement!==sel)fillMgrSel(sel,false);
   const es=$('#mg-emp');if(es&&document.activeElement!==es){const v=es.value;es.innerHTML='<option value="">اختار الموظف…</option>'+empList().map(e=>`<option value="${esc(e.id)}">${esc(e.name)}${e.code?' — '+esc(e.code):''}${e.job?' · '+esc(e.job):''}</option>`).join('');es.value=v}
   const L=Object.entries(S.mgrs),cnt=id=>Object.values(S.staff).filter(x=>x.site===id).length;
@@ -638,7 +639,7 @@ $('#mgrForm').onsubmit=async ev=>{ev.preventDefault();const emp=S.emps[$('#mg-em
     for(const[m,x]of Object.entries(S.mgrs))if(x.emp===emp.id&&m!==mail)await db.doc('hr_managers/'+m).delete();
     await db.doc('hr_managers/'+mail).set({name,site,emp:emp.id,job:emp.job||''});
     if(!emp.email){const e2={...emp,email:mail};S.emps[emp.id]=e2;await put('employees/'+emp.id,e2)}
-    await db.doc('hr_staff/'+mail).set({emp:emp.id,code:emp.code||'',name:emp.name,job:emp.job||'',site});
+    await db.doc('hr_staff/'+mail).set({emp:emp.id,code:emp.code||'',name:emp.name,job:emp.job||'',sh:shOf(emp),...(emp.rep?{rep:true}:{}),site});
     $('#mgrForm').reset();$('#mg-bwrap').hidden=false;toast('بقى مدير '+(S.sites[site]?.name||'الفرع'))}catch(err){toast('الحفظ فشل: '+err.message,true)}};
 $('#mg-site').onchange=()=>{$('#mg-bwrap').hidden=!!$('#mg-site').value};
 $('#mgrRows').onclick=async e=>{const b=e.target.closest('[data-mdel]');if(!b)return;if(!await ask('تشيل صلاحية مدير الفرع من الحساب ده؟ الموظفين المربوطين هيفضلوا زي ما هم.'))return;try{await db.doc('hr_managers/'+b.dataset.mdel).delete()}catch(err){toast(err.message,true)}};

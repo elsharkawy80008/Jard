@@ -15,7 +15,7 @@
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ub64(k) });
     const j = sub.toJSON(), id = key(uid, j.endpoint), sig = 'cp|' + id;
     if (localStorage.chatPushSig !== sig || Date.now() - (+localStorage.chatPushT || 0) > 7 * 864e5) {
-      await db.doc('chat_push/' + id).save({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, uid, t: Date.now() });
+      await db.doc('chat_push/' + id).save({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, uid, email: ((window.fbAuth && fbAuth.user && fbAuth.user.email) || '').toLowerCase(), t: Date.now() });
       localStorage.chatPushSig = sig; localStorage.chatPushT = Date.now();
     }
     return 'ok';

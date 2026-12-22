@@ -33,11 +33,15 @@
       } catch (e) {}
       try { el.currentTime = 0; el.volume = 1; const p = el.play(); if (p && p.catch) p.catch(() => { try { beep(); } catch (e) {} }); } catch (e) { try { beep(); } catch (_) {} }
     },
-    /* إشعار على الكمبيوتر لما الشباك مش قدامك (الرنة بتشتغل لوحدها) */
+    /* إشعار النظام (جنب الشاشة على الكمبيوتر، وفوق الشاشة على الموبايل) — بيطلع حتى والبرنامج مفتوح، طالما مش فاتح الدردشة */
     notify(title, body, icon, click) {
       if (!('Notification' in window) || Notification.permission !== 'granted') return;
-      if (document.visibilityState === 'visible' && document.hasFocus()) return;
-      try { const n = new Notification(title, { body, icon, tag: 'chat', renotify: true, silent: true }); n.onclick = () => { window.focus(); click && click(); n.close(); }; } catch (e) {}
+      const o = { body, icon, badge: icon, tag: 'chat', renotify: true, silent: false, dir: 'rtl', lang: 'ar', vibrate: [400, 150, 400], data: { url: location.pathname.split('/').pop() + '#chat' } };
+      const plain = () => { try { const n = new Notification(title, o); n.onclick = () => { window.focus(); click && click(); n.close(); }; } catch (e) {} };
+      try {
+        if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(r => r && r.showNotification ? r.showNotification(title, o) : plain()).catch(plain);
+        else plain();
+      } catch (e) { plain(); }
     },
     /* زرار تجربة الرنة (الصوت بقى إجباري ومفيش قفل) */
     button(el) { el.textContent = '🔊 جرّب الرنة'; el.removeAttribute('aria-pressed'); el.onclick = () => this.set(); },

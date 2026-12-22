@@ -23,6 +23,7 @@ export default {
 
     if (ctx && Date.now() - lastTick > 180000) { lastTick = Date.now(); ctx.waitUntil(tick(env).catch(() => {})); }
     if (ctx && Date.now() - lastChat > 25000) { lastChat = Date.now(); ctx.waitUntil(chatTick(env).catch(() => {})); }
+    if (path === "/ask") return handleAsk(req, env);
     if (path === "" || path === "/") return text("ZK ADMS receiver — OK");
     if (path === "/presence") { try { return text("presence OK " + JSON.stringify(await tick(env, true))); } catch (e) { return text("presence ERROR: " + (e && e.message || e), 500); } }
     if (env.ALLOWED_SN && sn && sn !== env.ALLOWED_SN) return text("FORBIDDEN", 403);
@@ -413,4 +414,200 @@ async function chatTick(env) {
     n++;
   }
   return n;
+}
+
+/* =====================================================================
+ * المساعد الذكي: POST /ask  { q, history? }  — للمدير العام بس
+ * بيقرا البيانات من Firebase ويرد بالمصري.
+ * المخ: Claude لو فيه Secret اسمه ANTHROPIC_KEY، وإلا Cloudflare AI لو فيه Binding اسمه AI.
+ * ===================================================================== */
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const jres = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8" } });
+
+/* ---- Firebase ID token check (RS256, Google's public keys) ---- */
+let gkeys = null;
+async function verifyIdToken(env, tokenStr) {
+  const [h, p, s] = String(tokenStr || "").split(".");
+  if (!s) throw new Error("no token");
+  const head = JSON.parse(new TextDecoder().decode(ub64(h))), pay = JSON.parse(new TextDecoder().decode(ub64(p)));
+  const pid = proj(env), now = Date.now() / 1000;
+  if (pay.aud !== pid || pay.iss !== "https://securetoken.google.com/" + pid || !(pay.exp > now) || !(pay.iat < now + 300)) throw new Error("bad token");
+  if (!gkeys || gkeys.exp < Date.now()) {
+    const r = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
+    gkeys = { keys: (await r.json()).keys, exp: Date.now() + 3600000 };
+  }
+  const jwk = gkeys.keys.find(k => k.kid === head.kid); if (!jwk) throw new Error("unknown key");
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  if (!(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, ub64(s), te.encode(h + "." + p)))) throw new Error("bad signature");
+  return pay;
+}
+
+/* ---- data helpers (cached ~3 min per worker) ---- */
+const dcache = {};
+async function cached(key, fn, ms = 180000) { const c = dcache[key]; if (c && Date.now() - c.t < ms) return c.v; const v = await fn(); dcache[key] = { t: Date.now(), v }; return v; }
+const norm = s => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase();
+const tmin = s => { const [h, m] = String(s || "0:0").split(":").map(Number); return h * 60 + (m || 0); };
+const hhmm = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const ymNow = () => cairo(Date.now()).date.slice(0, 7);
+const HR = env => cached("hr", async () => {
+  const [emps, sites, staff, cfg, loans] = await Promise.all([listCol(env, "hr_employees"), listCol(env, "hr_sites"), listCol(env, "hr_staff"), getDoc(env, "hr_config/main"), listCol(env, "hr_loans")]);
+  return { emps, sites, staff, cfg: cfg || {}, loans };
+});
+const siteOf = (H, id) => { const s = Object.values(H.staff).find(x => x.emp === id); return s && s.site ? (H.sites[s.site] || {}).name || "" : ""; };
+function loanState(l, ym) {
+  const amt = +l.amount || 0, mon = +l.monthly || 0, skip = new Set(l.skip || []); let paid = 0, cur = 0;
+  if (!l.start || !mon || ym < l.start) return { paid: 0, cur: 0, left: amt };
+  const add = (m, n) => { let [y, mm] = m.split("-").map(Number); mm += n; y += Math.floor((mm - 1) / 12); mm = ((mm - 1) % 12 + 12) % 12 + 1; return `${y}-${String(mm).padStart(2, "0")}`; };
+  for (let m = l.start; m <= ym && paid < amt; m = add(m, 1)) { if (skip.has(m)) continue; const q = Math.min(mon, amt - paid); if (m === ym) cur = q; else paid += q; }
+  return { paid, cur, left: Math.max(0, amt - paid - cur) };
+}
+
+/* ---- tools the assistant can use ---- */
+const TOOLS = [
+  { name: "employees", description: "قايمة الموظفين: الاسم، الكود، الوظيفة، المرتب الأساسي، البدلات، المواعيد، أيام الراحة، الفرع، شغال ولا لأ.", input_schema: { type: "object", properties: {} } },
+  { name: "attendance_day", description: "حضور يوم معيّن (افتراضي النهارده): مين حضر وإمتى، مين اتأخر وبكام دقيقة، مين لسه مجاش، مين راحة. من جهاز البصمة وبصمة الموبايل.", input_schema: { type: "object", properties: { date: { type: "string", description: "YYYY-MM-DD" } } } },
+  { name: "attendance_month", description: "ملخص حضور شهر لكل موظف: أيام حضور، غياب، إجازات، أيام تأخير ومجموع دقايق التأخير.", input_schema: { type: "object", properties: { month: { type: "string", description: "YYYY-MM" } } } },
+  { name: "loans", description: "السلف: لكل موظف المبلغ، القسط الشهري، اتدفع كام، الباقي كام، قسط الشهر ده.", input_schema: { type: "object", properties: {} } },
+  { name: "adjustments", description: "الحوافز والجزاءات والخصومات في شهر.", input_schema: { type: "object", properties: { month: { type: "string", description: "YYYY-MM" } } } },
+  { name: "presence_alerts", description: "تنبيهات تأكيد التواجد (مين مردّش أو كان برّه الفرع) في آخر كام يوم.", input_schema: { type: "object", properties: { days: { type: "integer" } } } },
+  { name: "trips", description: "مشاوير المندوبين (زيارات وتسليمات) في يوم.", input_schema: { type: "object", properties: { date: { type: "string", description: "YYYY-MM-DD" } } } },
+  { name: "inventory_search", description: "ابحث عن صنف في الجرد بالاسم أو الكود أو اللون أو النوع، ويرجّع الكمية في كل مخزن.", input_schema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
+  { name: "inventory_overview", description: "ملخص المخازن: كل مخزن فيه كام صنف وكام قطعة، وآخر جرد إمتى.", input_schema: { type: "object", properties: {} } },
+  { name: "cash_summary", description: "فودافون كاش: الوارد والصادر والعمولات لكل محفظة من تاريخ لتاريخ (افتراضي الشهر ده).", input_schema: { type: "object", properties: { from: { type: "string" }, to: { type: "string" } } } },
+];
+const INV = env => cached("inv", async () => {
+  const counts = await listCol(env, "counts"); const rows = [];
+  await Promise.all(Object.entries(counts).map(async ([cid, c]) => {
+    const its = await listCol(env, `counts/${cid}/items`);
+    for (const it of Object.values(its)) rows.push({ store: c.store || "", date: c.date || "", name: it.name || "", color: it.color || "", cat: it.cat || "", code: it.code || "", bc: it.bc || "", qty: (+it.pcs || 0) + (+it.ctn || 0) * (+it.per || 0) });
+  }));
+  return rows;
+}, 300000);
+
+async function runTool(env, name, a = {}) {
+  const today = cairo(Date.now()).date;
+  if (name === "employees") {
+    const H = await HR(env);
+    return Object.entries(H.emps).map(([id, e]) => ({ name: e.name, code: e.code, job: e.job || "", salary: +e.salary || 0, allow: +e.allow || 0, fixed: +e.fixed || 0, start: e.start, end: e.end, off: (e.off || []).map(d => ["الحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"][d]), branch: siteOf(H, id), active: e.active !== false }));
+  }
+  if (name === "attendance_day") {
+    const D = a.date || today, H = await HR(env), grace = +H.cfg.grace || 15;
+    const [p0, p1, mob, hol] = await Promise.all([getDoc(env, "hr_punches/" + D), getDoc(env, "hr_punches/" + addDays(D, 1)), query(env, "hr_mpunch", "t", "GREATER_THAN", localMs(D, "00:00") - 6 * 3600000), getDoc(env, "hr_holidays/" + D)]);
+    const out = [];
+    for (const [id, e] of Object.entries(H.emps)) {
+      if (e.active === false) continue;
+      const ids = new Set([String(e.code || ""), ...(e.pins || []).map(String)].filter(Boolean)), s = tmin(e.start || "09:00"); let en = tmin(e.end || "17:00"); const night = en <= s; if (night) en += 1440;
+      const t = [];
+      for (const pd of [p0, p1]) for (const r of (pd && pd.rows) || []) { const [u, ts] = String(r).split("\t"); if (!ts || !ids.has(u.trim())) continue; let m = tmin(ts.slice(11, 16)) + (ts.slice(0, 10) === D ? 0 : 1440); if (m >= s - 240 && m <= en + 240) t.push(m); }
+      for (const m of Object.values(mob)) if (m.emp === id) { const c = cairo(m.t); let mm = tmin(c.hm) + (c.date === D ? 0 : c.date > D ? 1440 : -1440); if (mm >= s - 240 && mm <= en + 240) t.push(mm); }
+      t.sort((x, y) => x - y);
+      const off = (e.off || []).map(Number).includes(weekday(D)) || !!hol;
+      const row = { name: e.name, branch: siteOf(H, id), shift: `${e.start}-${e.end}` };
+      if (!t.length) row.status = off ? "راحة/إجازة" : (D === today && localMs(D, e.start || "09:00") > Date.now() ? "لسه ميعاده مجاش" : "مبصمش (غايب لحد دلوقتي)");
+      else { row.status = "حاضر"; row.in = hhmm(t[0]); if (t.length > 1) row.out = hhmm(t[t.length - 1]); const late = t[0] - s; if (late > grace) row.late_min = late; }
+      out.push(row);
+    }
+    return { date: D, holiday: hol ? (hol.name || true) : false, grace_min: grace, rows: out };
+  }
+  if (name === "attendance_month") {
+    const ym = a.month || ymNow(), H = await HR(env), grace = +H.cfg.grace || 15;
+    const att = await query(env, "hr_att", "ym", "EQUAL", ym);
+    return Object.values(att).map(d => {
+      const e = H.emps[d.emp] || {}, s = tmin(e.start || "09:00"), r = { name: e.name || d.emp, present: 0, absent: 0, leave: 0, unpaid: 0, late_days: 0, late_min: 0 };
+      for (const v of Object.values(d.days || {})) {
+        const st = v.s || (v.i ? "present" : "absent");
+        if (st === "present") { r.present++; if (v.i) { const l = tmin(v.i) - s; if (l > grace && l < 600) { r.late_days++; r.late_min += l; } } }
+        else if (st === "absent") r.absent++; else if (st === "unpaid") r.unpaid++; else r.leave++;
+      }
+      return r;
+    });
+  }
+  if (name === "loans") {
+    const H = await HR(env), ym = ymNow();
+    return Object.values(H.loans).map(l => ({ name: (H.emps[l.emp] || {}).name || l.emp, amount: +l.amount || 0, monthly: +l.monthly || 0, start: l.start, date: l.date, note: l.note || "", ...loanState(l, ym) }));
+  }
+  if (name === "adjustments") {
+    const ym = a.month || ymNow(), H = await HR(env), adj = await listCol(env, "hr_adj");
+    const T = { bonus: "حافز", overtime_hours: "ساعات إضافي", penalty: "جزاء مبلغ", penalty_days: "جزاء أيام", advance: "سلفة/خصم" };
+    return Object.values(adj).filter(x => String(x.date || "").startsWith(ym)).map(x => ({ name: (H.emps[x.emp] || {}).name || x.emp, type: T[x.type] || x.type, amount: +x.amount || 0, date: x.date, note: x.note || "" }));
+  }
+  if (name === "presence_alerts") {
+    const days = Math.min(+a.days || 3, 30), H = await HR(env);
+    const al = await query(env, "hr_alerts", "t", "GREATER_THAN", Date.now() - days * 864e5);
+    return Object.values(al).sort((x, y) => x.t - y.t).map(x => ({ name: x.name, kind: x.kind === "none" ? "مردّش" : "برّه الفرع", dist_m: x.dist > 0 ? x.dist : undefined, branch: (H.sites[x.site] || {}).name || "", at: cairo(x.at || x.t).date + " " + cairo(x.at || x.t).hm }));
+  }
+  if (name === "trips") {
+    const D = a.date || today, tr = await query(env, "hr_trips", "t", "GREATER_THAN", localMs(D, "00:00"));
+    return Object.values(tr).filter(x => cairo(x.t).date === D).sort((x, y) => x.t - y.t).map(x => ({ rep: x.name, time: cairo(x.t).hm, kind: x.kind === "delivery" ? "تسليم" : "زيارة", client: x.client, note: x.note, receiver: x.signer || undefined, photos: (x.imgs || []).length }));
+  }
+  if (name === "inventory_search") {
+    const rows = await INV(env), qt = norm(a.query).split(/\s+/).filter(w => w.length > 1);
+    const hit = rows.filter(r => { const hay = norm([r.name, r.color, r.cat, r.code, r.bc].join(" ")); return qt.every(w => hay.includes(w)); });
+    const by = {};
+    for (const r of hit) { const k = norm(r.name) + "|" + norm(r.color); const g = (by[k] ||= { name: r.name, color: r.color, cat: r.cat, code: r.code, total: 0, stores: {} }); g.total += r.qty; g.stores[r.store] = (g.stores[r.store] || 0) + r.qty; }
+    const list = Object.values(by).sort((x, y) => y.total - x.total);
+    return { matches: list.length, items: list.slice(0, 40) };
+  }
+  if (name === "inventory_overview") {
+    const rows = await INV(env), st = {};
+    for (const r of rows) { const s = (st[r.store] ||= { store: r.store, items: 0, pieces: 0, last_count: "" }); s.items++; s.pieces += r.qty; if (r.date > s.last_count) s.last_count = r.date; }
+    return Object.values(st);
+  }
+  if (name === "cash_summary") {
+    const from = a.from || ymNow() + "-01", to = a.to || today;
+    const days = await query(env, "vc_days", "date", "GREATER_THAN_OR_EQUAL", from);
+    const w = {}; let n = 0;
+    for (const d of Object.values(days)) { if (d.date > to) continue; for (const it of d.items || []) { n++; const x = (w[it.wallet || "?"] ||= { wallet: it.wallet || "?", in: 0, out: 0, fees: 0 }); if (it.type === "وارد") x.in += +it.amount || 0; else x.out += +it.amount || 0; x.fees += +it.fee || 0; } }
+    return { from, to, operations: n, wallets: Object.values(w) };
+  }
+  return { error: "unknown tool" };
+}
+
+const SYS = () => `إنت المساعد الإداري لمجموعة الشرقاوي للمفروشات (مخازن: البدروم، المول، الهانجر، محل السوق، أمين فهمي). بتكلّم المدير العام.
+النهارده ${cairo(Date.now()).date} والساعة ${cairo(Date.now()).hm} بتوقيت القاهرة.
+- رد بالعامية المصرية، قصير ومباشر (جملتين لـ 4 جمل)، لأن الرد بيتقري بصوت عالي على الموبايل.
+- استخدم الأدوات عشان تجيب الأرقام الحقيقية، ومتألّفش أي رقم. لو الداتا مش موجودة قول كده بصراحة.
+- اكتب الأرقام أرقام (مثلًا 340) والفلوس بالجنيه.
+- لو السؤال محتاج قايمة طويلة، قول أهم 3–5 حاجات والإجمالي.
+- إنت بتقرا بس، مش بتعدّل أي حاجة.`;
+
+async function askClaude(env, q, history) {
+  const msgs = [...(history || []).slice(-6).map(m => ({ role: m.role === "user" ? "user" : "assistant", content: String(m.text || "").slice(0, 2000) })), { role: "user", content: q }];
+  for (let i = 0; i < 6; i++) {
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": env.ANTHROPIC_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: env.AI_MODEL || "claude-sonnet-5-5", max_tokens: 700, system: SYS(), tools: TOOLS, messages: msgs }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error("Claude " + r.status + ": " + JSON.stringify(j).slice(0, 200));
+    msgs.push({ role: "assistant", content: j.content });
+    if (j.stop_reason !== "tool_use") return j.content.filter(c => c.type === "text").map(c => c.text).join("\n").trim();
+    const results = [];
+    for (const c of j.content) if (c.type === "tool_use") {
+      let out; try { out = await runTool(env, c.name, c.input || {}); } catch (e) { out = { error: String(e.message || e) }; }
+      results.push({ type: "tool_result", tool_use_id: c.id, content: JSON.stringify(out).slice(0, 60000) });
+    }
+    msgs.push({ role: "user", content: results });
+  }
+  return "معلش، السؤال ده محتاج بحث كتير. جرّب تسأله بشكل أبسط.";
+}
+/* free fallback: Cloudflare AI with the main facts pasted in (no tools) */
+async function askCF(env, q) {
+  const [day, loans, alerts, inv, over] = await Promise.all([runTool(env, "attendance_day", {}), runTool(env, "loans"), runTool(env, "presence_alerts", { days: 2 }), runTool(env, "inventory_search", { query: q.replace(/[؟?]/g, "").split(/\s+/).filter(w => w.length > 2).slice(-2).join(" ") }), runTool(env, "inventory_overview")]);
+  const ctx = JSON.stringify({ attendance_today: day, loans, alerts, inventory_matches: inv, stores: over }).slice(0, 24000);
+  const r = await env.AI.run(env.AI_MODEL || "@cf/meta/llama-3.3-70b-instruct-fp8-fast", { max_tokens: 500, messages: [{ role: "system", content: SYS() + "\nالبيانات:\n" + ctx }, { role: "user", content: q }] });
+  return String(r.response || "").trim();
+}
+async function handleAsk(req, env) {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  try {
+    const pay = await verifyIdToken(env, (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
+    const H = await HR(env), owners = (H.cfg.owners || []).map(x => String(x).toLowerCase());
+    if (!pay.email_verified || !owners.includes(String(pay.email || "").toLowerCase())) return jres({ error: "المساعد للمدير العام بس." }, 403);
+    const { q, history } = await req.json();
+    if (!q || String(q).length > 500) return jres({ error: "السؤال فاضي أو طويل قوي." }, 400);
+    let text;
+    if (env.ANTHROPIC_KEY) text = await askClaude(env, String(q), history);
+    else if (env.AI) text = await askCF(env, String(q));
+    else return jres({ error: "المساعد لسه متوصلش بمخ: محتاج ANTHROPIC_KEY أو Cloudflare AI." }, 503);
+    return jres({ text });
+  } catch (e) { return jres({ error: String(e && e.message || e).slice(0, 300) }, /token|signature|key/.test(String(e && e.message)) ? 401 : 500); }
 }

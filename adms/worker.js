@@ -59,11 +59,13 @@ export default {
       // 3) الجهاز بيسأل لو فيه أوامر له
       if (path === "/iclock/getrequest") {
         // every hour ask the device for its user list (names + fingerprint codes)
+        // أمر من صاحب التطبيق للجهاز (مسموح بس: مسح موظف بالكود)
+        if (Date.now() - (globalThis.lc || 0) > 30000) { globalThis.lc = Date.now(); const c = await getDoc(env, "hr_device/cmd"); if (c && !c.sent && /^DATA DELETE USERINFO PIN=\d+$/.test(c.cmd || "")) { await patch(env, "hr_device/cmd", { sent: Date.now() }); return text("C:" + (c.n || 7) + ":" + c.cmd + "\n"); } }
         if (Date.now() - lastQ > 3600000) { lastQ = Date.now(); return text("C:101:DATA QUERY USERINFO\n"); }
         await status(env, { ok: true, err: "", model: sn, pc: "ADMS (من الجهاز مباشرة)" });
         return text("OK");
       }
-      if (path === "/iclock/devicecmd") return text("OK");
+      if (path === "/iclock/devicecmd") { const b = await req.text(); if (/CMD=DATA/.test(b)) await patch(env, "hr_device/cmd", { result: b.slice(0, 200), done: Date.now() }); return text("OK"); }
       if (path === "/iclock/registry") return text("RegistryCode=elsharkawy");
       if (path === "/iclock/push") return text("ServerVersion=3.0.1\nServerName=ADMS\nPushVersion=3.0.1\nErrorDelay=30\nRequestDelay=10\nTransTimes=00:00;14:00\nTransInterval=1\nTransTables=User Transaction\nRealtime=1\nSessionID=elsharkawy\nTimeoutSec=10\n");
       return text("OK");

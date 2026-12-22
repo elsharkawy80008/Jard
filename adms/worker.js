@@ -405,7 +405,7 @@ async function chatTick(env) {
   const msgs = await query(env, "chat", "t", "GREATER_THAN", now - 5 * 60000);
   const fresh = Object.entries(msgs).filter(([id]) => !seenChat.has(id));
   if (!fresh.length) return 0;
-  if (!pushCache || now - pushCache.t > 10 * 60000) pushCache = { t: now, subs: await listCol(env, "hr_push") };
+  if (!pushCache || now - pushCache.t > 2 * 60000) pushCache = { t: now, subs: await listCol(env, "hr_push") };
   const v = await vapidKeys(env);
   let n = 0;
   for (const [id, m] of fresh.sort((a, b) => a[1].t - b[1].t)) {
@@ -416,7 +416,7 @@ async function chatTick(env) {
       if (!sub.endpoint || sub.chat === false || (sub.uid && sub.uid === m.uid)) continue;
       try {
         const r = await fetch(sub.endpoint, { method: "POST", body: await encrypt(JSON.stringify(msg), sub.p256dh, sub.auth), headers: {
-          Authorization: await vapidAuth(sub.endpoint, v), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "3600", Urgency: "normal" } });
+          Authorization: await vapidAuth(sub.endpoint, v), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "3600", Urgency: "high" } });
         if (r.status === 404 || r.status === 410) { await removeDoc(env, "hr_push/" + mail); delete pushCache.subs[mail]; }
       } catch (e) {}
     }

@@ -51,7 +51,7 @@ main.tripping>:not(#tabs):not(#trip){display:none!important}
 #chk{background:var(--wine);color:#fff;border:0;text-align:center}#chk b{font-size:22px}#chk .cd{font:800 40px Montserrat;margin:4px 0}#chk .btn{background:var(--gold);border-color:var(--gold);color:var(--brand);width:100%;font-size:18px;padding:14px}
 #chk.done{background:#1D5A44}
 .btn[hidden]{display:none!important}
-#notif{border-color:var(--gold);background:#FFF8EC}#notif .btn{margin-top:8px}
+#notif{border-color:var(--gold);background:#FFF8EC}#notif .btn{margin-top:8px}#notif.must{position:fixed;inset:0;z-index:9999;margin:0;border-radius:0;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:28px;font-size:18px;text-align:center}#notif.must b{font-size:24px}#notif.must .btn{min-height:58px;font-size:19px}
 #alerts li{align-items:flex-start}#alerts small{display:block;color:#4A5B5C;font-weight:400}
 #tabs{display:flex;gap:6px;background:#fff;border:1px solid #E3DCC8;border-radius:14px;padding:5px}
 #tabs button{flex:1;border:0;background:none;border-radius:10px;padding:10px;font:800 16px Cairo;color:var(--brand);position:relative}
@@ -364,12 +364,13 @@ async function enablePush(ask){
   if(localStorage.pushSig!==sig||Date.now()-(+localStorage.pushT||0)>7*864e5){await db.doc('hr_push/'+me).save({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,uid:uidMe||'',t:Date.now()});localStorage.pushSig=sig;localStorage.pushT=Date.now()}
   return 'ok'}
 async function rNotif(ask){const n=$('notif');let r;try{r=await enablePush(ask)}catch(e){r='err'}
-  n.hidden=r==='ok'||r==='nokey'||r==='nosupport';$('notifGo').hidden=r!=='ask'&&r!=='err';
+  n.hidden=r==='ok'||r==='nokey'||r==='nosupport';n.classList.toggle('must',!n.hidden);$('notifGo').hidden=r==='ios';$('notifGo').textContent=r==='denied'?'فعّلتها، كمّل':'تفعيل الإشعارات';
   $('notifS').innerHTML=r==='denied'?'الإشعارات مقفولة للأبلكيشن ده. افتح إعدادات الموبايل ← التطبيقات ← كروم (أو بصمة الشرقاوي) ← الإشعارات ← سماح، وارجع افتح الأبلكيشن.'
     :r==='ios'?'على الآيفون لازم الأول تثبّت الأبلكيشن على الشاشة الرئيسية (مشاركة ← إضافة إلى الشاشة الرئيسية) وتفتحه من الأيقونة.'
-    :r==='err'?'التفعيل مكملش. اتأكد من النت ودوس تاني.':'عشان يوصلك «تأكيد التواجد» والتنبيهات حتى والأبلكيشن مقفول.';
+    :r==='err'?'التفعيل مكملش. اتأكد من النت ودوس تاني.':'لازم تفعّل الإشعارات عشان توصلك الرسايل و«تأكيد التواجد» والتنبيهات حتى والأبلكيشن مقفول، زي الواتساب. دوس الزرار واختار «سماح».';
   if(r==='ok'&&ask)say('✓ الإشعارات اتفعّلت','ok')}
 $('notifGo').onclick=()=>rNotif(true);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me&&!$('notif').hidden)rNotif(false)});
 if(!/iphone|ipad/i.test(navigator.userAgent)){try{$('tone').hidden=localStorage.toneOk==='1'}catch(e){$('tone').hidden=false}}
 $('toneT').onclick=()=>chatAlert.set();$('toneOk').onclick=()=>{try{localStorage.toneOk='1'}catch(e){}$('tone').hidden=true};
 

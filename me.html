@@ -149,6 +149,7 @@ main.tripping>:not(#tabs):not(#trip){display:none!important}
   <nav id="tabs" hidden><button type="button" id="tP" class="on">⏱ البصمة</button><button type="button" id="tC">💬 الدردشة<span class="bdg" id="cBdg" hidden></span></button><button type="button" id="tT" hidden>🚚 المشاوير</button></nav>
   <div class="card" id="chk" hidden><b>⏱ أكّد إنك في الفرع</b><div class="cd" id="chkT">10:00</div><button class="btn" type="button" id="chkGo">📍 أنا في الفرع — أكّد</button><div id="chkM" style="margin-top:8px"></div></div>
   <div class="card" id="notif" hidden><b>🔔 فعّل الإشعارات</b><div class="mut" id="notifS">عشان يوصلك «تأكيد التواجد» والتنبيهات حتى والأبلكيشن مقفول.</div><button class="btn gold full" type="button" id="notifGo">تفعيل الإشعارات</button></div>
+  <div class="card" id="tone" hidden><b>🔊 نغمة «الشرقاوي» للإشعارات</b><div class="mut">جوه الأبلكيشن الرنة شغالة لوحدها. عشان الإشعار يرن بنفس النغمة والأبلكيشن مقفول: نزّل النغمة، وبعدين من <b>الإعدادات ← التطبيقات ← بصمة الشرقاوي</b> (أو Chrome) <b>← الإشعارات ← الصوت</b> واختار <b>sharkawy</b>. وعلّي صوت الإشعارات والوسائط في الموبايل.</div><div style="display:flex;gap:8px;margin-top:8px"><a class="btn gold" href="sharkawy.mp3" download="sharkawy.mp3" style="flex:1;text-align:center">⬇️ نزّل النغمة</a><button class="btn" type="button" id="toneT">🔊 اسمعها</button><button class="btn" type="button" id="toneOk">تمام</button></div></div>
   <section id="trip" hidden aria-label="المشاوير">
     <div class="tk"><button type="button" id="tkV">📍 زيارة</button><button type="button" id="tkD" class="dl">📦 تسليم</button></div>
     <div class="tk"><button type="button" id="tkO" style="min-height:60px;font-size:17px;background:#4A5B5C">🚗 عداد العربية</button><button type="button" id="tkF" style="min-height:60px;font-size:17px;background:#8a6a2f">⛽ بنزين</button></div>
@@ -369,11 +370,14 @@ async function rNotif(ask){const n=$('notif');let r;try{r=await enablePush(ask)}
     :r==='err'?'التفعيل مكملش. اتأكد من النت ودوس تاني.':'عشان يوصلك «تأكيد التواجد» والتنبيهات حتى والأبلكيشن مقفول.';
   if(r==='ok'&&ask)say('✓ الإشعارات اتفعّلت','ok')}
 $('notifGo').onclick=()=>rNotif(true);
+if(!/iphone|ipad/i.test(navigator.userAgent)){try{$('tone').hidden=localStorage.toneOk==='1'}catch(e){$('tone').hidden=false}}
+$('toneT').onclick=()=>chatAlert.set();$('toneOk').onclick=()=>{try{localStorage.toneOk='1'}catch(e){}$('tone').hidden=true};
 
 /* ---------- presence check (تأكيد التواجد) ---------- */
 let myChecks={},chkBusy=false,autoChk=/[?&]chk=1/.test(location.search);
 const pendingChk=()=>Object.entries(myChecks).filter(([,c])=>c.status==='pending'&&!c.ans&&c.due>Date.now()).sort((a,b)=>b[1].sent-a[1].sent)[0];
-function rChk(){const p=pendingChk(),box=$('chk');if(!p){if(!box.classList.contains('done'))box.hidden=true;return}
+let chkRung='';
+function rChk(){const p=pendingChk(),box=$('chk');if(p&&chkRung!==p[0]){chkRung=p[0];chatAlert.ding()}if(!p){if(!box.classList.contains('done'))box.hidden=true;return}
   box.hidden=false;box.classList.remove('done');$('chkGo').hidden=false;const left=Math.max(0,p[1].due-Date.now());$('chkT').textContent=`${Math.floor(left/60000)}:${String(Math.floor(left/1000)%60).padStart(2,'0')}`;
   if(autoChk){autoChk=false;doChk()}}
 setInterval(rChk,1000);
@@ -389,8 +393,9 @@ async function doChk(){const p=pendingChk();if(!p||chkBusy)return;chkBusy=true;$
 $('chkGo').onclick=doChk;
 
 /* ---------- alerts for the general manager / branch manager ---------- */
+let alSeen=0;
 function startAlerts(src){$('alerts').hidden=false;
-  src.onSnapshot(q=>{const td=ymd(new Date()),L=q.docs.map(d=>d.data()).filter(a=>Date.now()-a.t<3*864e5).sort((a,b)=>b.t-a.t).slice(0,40);
+  src.onSnapshot(q=>{const mx=Math.max(0,...q.docs.map(d=>+d.data().t||0));if(alSeen&&mx>alSeen)chatAlert.ding();alSeen=Math.max(alSeen,mx)||1;const td=ymd(new Date()),L=q.docs.map(d=>d.data()).filter(a=>Date.now()-a.t<3*864e5).sort((a,b)=>b.t-a.t).slice(0,40);
     $('alL').innerHTML=L.length?L.map(a=>`<li><span><b>${cEsc(a.name)}</b><small>${a.kind==='none'?'مردّش على تأكيد التواجد':'برّه الفرع — '+a.dist+' متر'}</small></span><b>${ymd(new Date(a.at||a.t))===td?'':new Date(a.at||a.t).toLocaleDateString('ar-EG',{weekday:'short'})+' '}${hm(a.at||a.t)}</b></li>`).join(''):'<li class="mut">مفيش تنبيهات آخر 3 أيام 👍</li>';
     if(location.hash==='#alerts')$('alerts').scrollIntoView()},()=>{$('alerts').hidden=true})}
 

@@ -307,8 +307,8 @@ async function tick(env, force) {
   /* 1) this hour's check for everyone who is at work now */
   const today = cairo(now).date;
   let punchDocs = null, mob = null;
-  for (const [id, e] of Object.entries(PRESENCE ? C.emps : {})) {   // تأكيد التواجد متوقف (PRESENCE = false)
-    const mail = emailOf[id];
+  for (const [id, e] of Object.entries(C.emps)) {
+    const mail = PRESENCE ? emailOf[id] : null;   // تأكيد التواجد متوقف (PRESENCE = false)
     if (!mail || e.active === false || e.notrack || owners.includes(mail) || !C.push[mail]) continue;
     const sh = shiftNow(e, now, C.cfg, C.hol); if (!sh) continue;
     if (!punchDocs) {

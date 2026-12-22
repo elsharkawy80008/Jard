@@ -5,7 +5,11 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRe
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, query, where } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import { firebaseConfig, OWNER_EMAILS } from "./config.js";
 
-const app = initializeApp(firebaseConfig);
+/* On our own domain (Cloudflare) the Google sign-in helper is served from the same address,
+   so sign-in works in the iPhone home-screen app too. */
+const cfg = { ...firebaseConfig };
+if (/\.workers\.dev$/.test(location.hostname)) cfg.authDomain = location.hostname;
+const app = initializeApp(cfg);
 const auth = getAuth(app);
 let fs;
 try { fs = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }

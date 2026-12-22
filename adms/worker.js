@@ -24,7 +24,7 @@ export default {
     if (ctx && Date.now() - lastTick > 180000) { lastTick = Date.now(); ctx.waitUntil(tick(env).catch(() => {})); }
     if (ctx && Date.now() - lastChat > 25000) { lastChat = Date.now(); ctx.waitUntil(chatTick(env).catch(() => {})); }
     if (path.startsWith("/__/auth") || path.startsWith("/__/firebase")) return fetch("https://jard-elsharkawy-b494b.firebaseapp.com" + url.pathname + url.search, req);
-    if (/\.(html|js|png|webmanifest|css|json|ico)$/.test(path)) { const r = await fetch("https://elsharkawy80008.github.io/Jard" + url.pathname + url.search, { cf: { cacheTtl: 60 } }); return new Response(r.body, { status: r.status, headers: r.headers }); }
+    if (/\.(html|js|png|webmanifest|css|json|ico)$/.test(path)) { const r = await fetch("https://elsharkawy80008.github.io/Jard" + url.pathname + url.search, { cf: { cacheTtl: 60 } }); const hd = new Headers(r.headers); ["content-encoding", "content-length", "x-frame-options"].forEach(k => hd.delete(k)); return new Response(await r.arrayBuffer(), { status: r.status, headers: hd }); }
     if (path === "/ask") return handleAsk(req, env);
     if (path === "/mail") return handleMail(req, env);
     if (path === "" || path === "/") return text("ZK ADMS receiver — OK");

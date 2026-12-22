@@ -11,7 +11,7 @@
 <script>window.__fbReady=new Promise(r=>window.__fbResolve=r);window.claude={use:n=>window.__fbReady.then(f=>f(n))};</script>
 <script type="module" src="fb.js"></script>
 <script src="assist.js" defer></script>
-<script src="chime.js"></script>
+<script src="chime.js"></script><script src="push.js"></script>
 <style>
 :root{--brand:#173537;--wine:#6B1D2A;--gold:#BF935B;--gold2:#D6A869;--sand:#D9D6B9;--ivory:#F5F1E6;--lg-sub:#D9D6B9;--lg-ink:#F5F1E6}
 *{box-sizing:border-box}
@@ -361,6 +361,7 @@ async function enablePush(ask){
   if(sub&&sub.options&&sub.options.applicationServerKey&&b64u(sub.options.applicationServerKey)!==key){await sub.unsubscribe();sub=null}
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(key)});
   const j=sub.toJSON(),sig=j.endpoint+'|'+me+'|'+uidMe;
+  const mob=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);if(!mob&&uidMe){await db.doc('chat_push/'+chatPush.key(uidMe,j.endpoint)).save({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,uid:uidMe,t:Date.now()});return 'ok'}
   if(localStorage.pushSig!==sig||Date.now()-(+localStorage.pushT||0)>7*864e5){await db.doc('hr_push/'+me).save({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,uid:uidMe||'',t:Date.now()});localStorage.pushSig=sig;localStorage.pushT=Date.now()}
   return 'ok'}
 async function rNotif(ask){const n=$('notif');let r;try{r=await enablePush(ask)}catch(e){r='err'}

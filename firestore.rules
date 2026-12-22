@@ -210,6 +210,14 @@ service cloud.firestore {
       allow delete: if owner() || (vEmail() && myEmail() == email);
     }
     match /hr_pub/{d} { allow read: if signed(); }
+    // اشتراكات إشعارات الدردشة لكل جهاز (كمبيوتر أو موبايل)، المفتاح uid~جهاز
+    match /chat_push/{id} {
+      allow read: if owner();
+      allow create, update: if chatter() && id.split('~')[0] == request.auth.uid && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['endpoint','p256dh','auth','uid','t'])
+        && request.resource.data.endpoint is string && request.resource.data.endpoint.matches('https://.*');
+      allow delete: if owner() || (signed() && id.split('~')[0] == request.auth.uid);
+    }
     // خط سير المندوب: الزيارات والتسليمات بالمكان والصور وتوقيع المستلم
     function isStaff() { return vEmail() && exists(/databases/$(db)/documents/hr_staff/$(myEmail())); }
     match /hr_trips/{id} {

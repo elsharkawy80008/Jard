@@ -30,7 +30,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-vis
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .btn:not(.gold):not(.ghost):not(.del){background:#2B4C4E}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script src="chime.js"></script>
+<script src="chime.js"></script><script src="push.js"></script>
 </head>
 <body class="locked">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="lgsym" viewBox="0 0 501.84 772.64">
@@ -1426,6 +1426,7 @@ function start(){
   renderList();lock('جاري التحميل…','',null);
   db=await claude.use('db');user=await claude.use('user');
   let prev=null;
+  fbAuth.onUser(u=>{if(u&&window.chatPush)setTimeout(()=>chatPush.bar(db,u.uid,'jard-sw.js','./index.html'),2500)});
   fbAuth.onUser(u=>{
     if(prev&&!u){location.reload();return}prev=u;
     if(!u){lock('أهلًا بيك','ادخل بحساب جوجل بتاعك علشان تستخدم تطبيق الجرد.','signin');sync('','مش داخل');return}

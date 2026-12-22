@@ -46,6 +46,7 @@ export default {
         if (table === "ATTLOG") {
           const rows = parseAttlog(body);
           await savePunches(env, rows);
+          try { await mirrorPunches(env, rows); } catch (e) {}
           await status(env, { ok: true, err: "", model: sn, pc: "ADMS (من الجهاز مباشرة)", punches: rows.length });
           return text("OK: " + rows.length);
         }
@@ -144,6 +145,19 @@ async function savePunches(env, rows) {
     updateTransforms: [{ fieldPath: "rows", appendMissingElements: { values: list.map(val) } }],
   }));
   for (let i = 0; i < writes.length; i += 400) await commit(env, writes.slice(i, i + 400));
+}
+/* copy each employee's device punches to hr_devp/{email}__{date}, so their phone app knows them (only their own) */
+let codeMap = null;
+async function mirrorPunches(env, rows) {
+  if (!codeMap || Date.now() - codeMap.t > 600000) {
+    const [staff, emps] = await Promise.all([listCol(env, "hr_staff"), listCol(env, "hr_employees")]); const m = {};
+    for (const [mail, st] of Object.entries(staff)) { const e = emps[st.emp]; if (!e || e.active === false) continue; for (const c of [e.code, ...(e.pins || [])]) if (c) m[String(c).trim()] = mail; }
+    codeMap = { t: Date.now(), m };
+  }
+  const by = {};
+  for (const r of rows) { const [u, ts] = String(r).split("\t"); const mail = codeMap.m[String(u).trim()]; if (!mail || !ts) continue; const d = ts.slice(0, 10); (by[mail + "__" + d] ||= { mail, d, t: [] }).t.push(localMs(d, ts.slice(11, 16))); }
+  const writes = Object.entries(by).map(([id, x]) => ({ update: { name: docName(env, "hr_devp/" + id), fields: { email: val(x.mail), date: val(x.d) } }, updateMask: { fieldPaths: ["email", "date"] }, updateTransforms: [{ fieldPath: "t", appendMissingElements: { values: x.t.map(val) } }] }));
+  if (writes.length) await commit(env, writes);
 }
 async function saveUsers(env, users) {
   const fields = {}, paths = [];

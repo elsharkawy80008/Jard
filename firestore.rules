@@ -121,6 +121,8 @@ service cloud.firestore {
     // البصمات اللي برنامج الربط بيرفعها من كمبيوتر الشركة
     match /hr_punches/{d} { allow read, write: if owner(); }
     match /hr_device/{d} { allow read, write: if owner(); }
+    // بصمات الجهاز لكل موظف لوحده (السيرفر بيكتبها) — كل واحد يشوف بتاعته بس
+    match /hr_devp/{id} { allow read: if owner() || (vEmail() && resource.data.email == myEmail()); allow write: if owner(); }
     // بصمة الموبايل: كل موظف بيسجّل بحساب جوجل بتاعه، وجوه نطاق الفرع بس
     function myEmail() { return request.auth.token.email.lower(); }
     function vEmail() { return signed() && request.auth.token.email_verified == true; }

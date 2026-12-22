@@ -282,12 +282,12 @@ export function punchTimes(emp, empId, sh, now, punchDocs, mob) {
   times.sort((a, b) => a - b);
   return times.filter((t, i) => i === 0 || t - times[i - 1] > 3 * 60000);
 }
-/* when this hour's check is due for this employee (null = not this hour) */
+/* when this 3-hour window's check is due for this employee (null = none in this window) */
 export function checkTime(empId, sh, first, now) {
-  const k = Math.floor((now - sh.s) / 3600000), slot = sh.s + k * 3600000;
-  const at = Math.max(slot + (5 + hashN(empId + sh.date + k) % 50) * 60000, first + 30 * 60000);
-  if (at >= slot + 3600000 || at > sh.e - 10 * 60000) return null;
-  return { k, at };
+  const W = 3 * 3600000, i = Math.floor((now - sh.s) / W), slot = sh.s + i * W;   // مرة كل 3 ساعات
+  const at = Math.max(slot + (10 + hashN(empId + sh.date + "q" + i) % 160) * 60000, first + 30 * 60000);
+  if (at >= slot + W || at > sh.e - 10 * 60000) return null;
+  return { k: "q" + i, at };
 }
 
 /* ---- main loop ---- */

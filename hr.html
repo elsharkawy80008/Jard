@@ -233,7 +233,7 @@ tfoot td{font-weight:700;background:var(--steel)}
       <div style="margin-top:12px"><label>أيام الراحة الأسبوعية</label><div class="chk" id="ef-off"></div></div>
       <div class="chk" style="margin-top:8px"><label><input type="checkbox" id="ef-active" checked> الموظف شغال حالياً</label></div>
       <div class="chk" style="margin-top:4px"><label><input type="checkbox" id="ef-rep"> مندوب توصيل (يظهرله تاب المشاوير)</label></div>
-      <div class="chk" style="margin-top:4px"><label><input type="checkbox" id="ef-notrack"> ميتسألش عن التواجد كل ساعة (زي المندوبين اللي شغلهم برّه)</label></div>
+      <div class="chk" style="margin-top:4px"><label><input type="checkbox" id="ef-notrack"> ميتسألش عن التواجد كل 3 ساعات (زي المندوبين اللي شغلهم برّه)</label></div>
       <div class="tools" style="margin-top:14px"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="empCancel">إلغاء</button><button class="btn red" type="button" id="empDel" hidden>حذف نهائي</button></div>
     </form>
   </div>
@@ -379,8 +379,8 @@ tfoot td{font-weight:700;background:var(--steel)}
     <div id="importResult"></div>
   </div>
   <div class="panel" id="presPanel">
-    <h3>تأكيد التواجد (كل ساعة)</h3>
-    <p style="margin:0 0 8px">الموظف اللي بصم حضور بيجيله إشعار في وقت عشوائي كل ساعة «أكّد إنك في الفرع»، وعنده 10 دقايق. لو مردّش أو كان برّه، بيوصلك تنبيه إنت ومدير فرعه. لازم كل موظف يفعّل الإشعارات من أبلكيشن البصمة.</p>
+    <h3>تأكيد التواجد (كل 3 ساعات)</h3>
+    <p style="margin:0 0 8px">الموظف اللي بصم حضور بيجيله إشعار في وقت عشوائي كل 3 ساعات «أكّد إنك في الفرع»، وعنده 10 دقايق. لو مردّش أو كان برّه، بيوصلك تنبيه إنت ومدير فرعه. لازم كل موظف يفعّل الإشعارات من أبلكيشن البصمة.</p>
     <div class="tw"><table class="stack"><thead><tr><th>الموظف</th><th>الوقت</th><th>النتيجة</th></tr></thead><tbody id="presRows"></tbody></table></div>
     <p class="help" id="presPush"></p>
   </div>

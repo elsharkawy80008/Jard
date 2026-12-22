@@ -58,8 +58,8 @@ export default {
       }
       // 3) الجهاز بيسأل لو فيه أوامر له
       if (path === "/iclock/getrequest") {
-        // every 6 hours ask the device for its user list (names + fingerprint codes)
-        if (Date.now() - lastQ > 21600000) { lastQ = Date.now(); return text("C:101:DATA QUERY USERINFO\n"); }
+        // every hour ask the device for its user list (names + fingerprint codes)
+        if (Date.now() - lastQ > 3600000) { lastQ = Date.now(); return text("C:101:DATA QUERY USERINFO\n"); }
         await status(env, { ok: true, err: "", model: sn, pc: "ADMS (من الجهاز مباشرة)" });
         return text("OK");
       }

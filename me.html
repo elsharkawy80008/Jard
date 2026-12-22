@@ -148,7 +148,7 @@ main.tripping>:not(#tabs):not(#trip){display:none!important}
   <div class="card" id="nolink" hidden><b>حسابك لسه مش مربوط بموظف.</b><p>ابعت الإيميل ده للمدير عشان يربطه بيك:</p><p dir="ltr" style="font-weight:700" id="myMail"></p><button class="btn" id="out1" type="button">دخول بحساب تاني</button></div>
   <nav id="tabs" hidden><button type="button" id="tP" class="on">⏱ البصمة</button><button type="button" id="tC">💬 الدردشة<span class="bdg" id="cBdg" hidden></span></button><button type="button" id="tT" hidden>🚚 المشاوير</button></nav>
   <div class="card" id="chk" hidden><b>⏱ أكّد إنك في الفرع</b><div class="cd" id="chkT">10:00</div><button class="btn" type="button" id="chkGo">📍 أنا في الفرع — أكّد</button><div id="chkM" style="margin-top:8px"></div></div>
-  <div class="card" id="notif" hidden><b>🔔 فعّل الإشعارات</b><div class="mut" id="notifS">عشان يوصلك «تأكيد التواجد» والتنبيهات حتى والأبلكيشن مقفول.</div><button class="btn gold full" type="button" id="notifGo">تفعيل الإشعارات</button></div>
+  <div class="card" id="notif" hidden><b>🔔 فعّل الإشعارات</b><div class="mut" id="notifS">عشان يوصلك «تأكيد التواجد» والتنبيهات حتى والأبلكيشن مقفول.</div><button class="btn gold full" type="button" id="notifGo">تفعيل الإشعارات</button><button class="btn full" type="button" id="notifSkip" hidden style="background:transparent;border:1px solid currentColor;opacity:.8">بعدين — افتح الأبلكيشن</button></div>
   <div class="card" id="tone" hidden><b>🔊 نغمة «الشرقاوي» للإشعارات</b><div class="mut">جوه الأبلكيشن الرنة شغالة لوحدها. عشان الإشعار يرن بنفس النغمة والأبلكيشن مقفول: نزّل النغمة، وبعدين من <b>الإعدادات ← التطبيقات ← بصمة الشرقاوي</b> (أو Chrome) <b>← الإشعارات ← الصوت</b> واختار <b>sharkawy</b>. وعلّي صوت الإشعارات والوسائط في الموبايل.</div><div style="display:flex;gap:8px;margin-top:8px"><a class="btn gold" href="sharkawy.mp3" download="sharkawy.mp3" style="flex:1;text-align:center">⬇️ نزّل النغمة</a><button class="btn" type="button" id="toneT">🔊 اسمعها</button><button class="btn" type="button" id="toneOk">تمام</button></div></div>
   <div class="card" id="trk" hidden style="border-color:#2f6f4f;background:#EEF7F1"><b>📍 متابعة الوقفات شغالة</b><div class="mut" id="trkS">طول ساعات الشغل خلي الأبلكيشن مفتوح والشاشة منوّرة. أي وقفة للعربية أكتر من 5 دقايق بتتسجل بمكانها.</div></div>
   <section id="trip" hidden aria-label="المشاوير">
@@ -236,8 +236,12 @@ function show(id){['signin','nolink','app','mgr'].forEach(x=>$(x).hidden=!String
 function say(t,c){const m=$('msg');m.hidden=!t;m.className='msg '+(c||'info');m.textContent=t||''}
 function dist(a,b,c,d){const R=6371000,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function renderToday(){const td=ymd(new Date()),list=mine.filter(p=>ymd(new Date(p.t))===td).sort((a,b)=>a.t-b.t);
-  $('today').innerHTML=list.length?list.map((p,i)=>`<li><span>${i%2?'انصراف':'حضور'} · ${(sites.find(s=>s.id===p.site)||{}).name||''}</span><b>${hm(p.t)}${p.pend?' ⏳':''}</b></li>`).join(''):'<li class="mut">لسه مفيش.</li>';
-  const out=list.length%2===1;$('go').classList.toggle('out',out);$('goT').textContent=out?'تسجيل انصراف':'تسجيل حضور'}
+  const pm=t=>{if(nightSh())return false;const d=new Date(t);return d.getHours()>=15};
+  $('today').innerHTML=list.length?list.map((p,i)=>`<li><span>${pm(p.t)||i%2?'انصراف':'حضور'} · ${(sites.find(s=>s.id===p.site)||{}).name||''}</span><b>${hm(p.t)}${p.pend?' ⏳':''}</b></li>`).join(''):'<li class="mut">لسه مفيش.</li>';
+  const out=pm(Date.now())||list.length%2===1;$('go').classList.toggle('out',out);$('goT').textContent=out?'تسجيل انصراف':'تسجيل حضور'}
+/* بعد الساعة 3 العصر الزرار بيبقى «انصراف» على طول (ما عدا الوردية الليلي) */
+function nightSh(){const h=staff&&staff.sh;if(!h)return false;const tm=x=>{const[a,b]=String(x).split(':').map(Number);return a*60+(b||0)};return tm(h.e||'17:00')<=tm(h.s||'09:00')}
+setInterval(()=>{try{if(me&&$('today'))renderToday()}catch(e){}},60000);
 const pos=()=>new Promise((ok,no)=>{if(!navigator.geolocation){no(new Error('nogeo'));return}navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:20000,maximumAge:0})});
 $('go').onclick=async()=>{if(busy)return;const last=mine.reduce((m,p)=>Math.max(m,p.t),0);if(Date.now()-last<60000){say('اتسجّلت من أقل من دقيقة.','info');return}
   if(!sites.length){say(staff.site?'مدير الفرع لسه ماحددش مكان الفرع. كلّمه.':'المدير لسه ماحددش مكان الفرع. كلّمه.','err');return}
@@ -382,12 +386,18 @@ async function enablePush(ask){
   const mob=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);if(!mob&&uidMe){await db.doc('chat_push/'+chatPush.key(uidMe,j.endpoint)).save({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,uid:uidMe,email:me,t:Date.now()});return 'ok'}
   if(localStorage.pushSig!==sig||Date.now()-(+localStorage.pushT||0)>7*864e5){await db.doc('hr_push/'+me).save({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,uid:uidMe||'',t:Date.now()});localStorage.pushSig=sig;localStorage.pushT=Date.now()}
   return 'ok'}
-async function rNotif(ask){const n=$('notif');let r;try{r=await enablePush(ask)}catch(e){r='err'}
+let notifErr='';
+async function rNotif(ask){const n=$('notif');let r;
+  if(!ask){try{if(+localStorage.notifSkip>Date.now()){n.hidden=true;n.classList.remove('must');enablePush(false).catch(()=>{});return}}catch(e){}}
+  try{r=await Promise.race([enablePush(ask),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),15000))])}catch(e){r='err';notifErr=String(e&&e.message||e).slice(0,120)}
+  if(ask&&r!=='ok'&&r!=='denied'&&'Notification' in window&&Notification.permission==='granted'){r='err';notifErr=notifErr||'subscribe'}
   n.hidden=r==='ok'||r==='nokey'||r==='nosupport';n.classList.toggle('must',!n.hidden);$('notifGo').hidden=r==='ios';$('notifGo').textContent=r==='denied'?'فعّلتها، كمّل':'تفعيل الإشعارات';
   $('notifS').innerHTML=r==='denied'?'الإشعارات مقفولة للأبلكيشن ده. افتح إعدادات الموبايل ← التطبيقات ← كروم (أو بصمة الشرقاوي) ← الإشعارات ← سماح، وارجع افتح الأبلكيشن.'
     :r==='ios'?'على الآيفون لازم الأول تثبّت الأبلكيشن على الشاشة الرئيسية (مشاركة ← إضافة إلى الشاشة الرئيسية) وتفتحه من الأيقونة.'
-    :r==='err'?'التفعيل مكملش. اتأكد من النت ودوس تاني.':'لازم تفعّل الإشعارات عشان توصلك الرسايل و«تأكيد التواجد» والتنبيهات حتى والأبلكيشن مقفول، زي الواتساب. دوس الزرار واختار «سماح».';
+    :r==='err'?'التفعيل مكملش على الموبايل ده. جرّب تاني، أو دوس «بعدين» وكمّل شغلك عادي.<br><small style="opacity:.6">'+cEsc(notifErr)+'</small>':'لازم تفعّل الإشعارات عشان توصلك الرسايل و«تأكيد التواجد» والتنبيهات حتى والأبلكيشن مقفول، زي الواتساب. دوس الزرار واختار «سماح».';
+  $('notifSkip').hidden=n.hidden;
   if(r==='ok'&&ask)say('✓ الإشعارات اتفعّلت','ok')}
+$('notifSkip').onclick=()=>{try{localStorage.notifSkip=Date.now()+864e5}catch(e){}$('notif').hidden=true;$('notif').classList.remove('must')};
 $('notifGo').onclick=()=>rNotif(true);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me&&!$('notif').hidden)rNotif(false)});
 if(!/iphone|ipad/i.test(navigator.userAgent)){try{$('tone').hidden=localStorage.toneOk==='1'}catch(e){$('tone').hidden=false}}

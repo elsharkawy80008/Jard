@@ -238,9 +238,9 @@ function dist(a,b,c,d){const R=6371000,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),h=
 let devT=[];
 function renderToday(){const td=ymd(new Date()),all=mine.filter(p=>ymd(new Date(p.t))===td).concat(devT.filter(t=>ymd(new Date(t))===td).map(t=>({t,dev:true}))).sort((a,b)=>a.t-b.t),list=all.filter((p,i)=>i===0||p.t-all[i-1].t>3*60000);
   const pm=t=>{if(nightSh())return false;const d=new Date(t);return d.getHours()>=15};
-  $('today').innerHTML=list.length?list.map((p,i)=>`<li><span>${pm(p.t)||i%2?'انصراف':'حضور'} · ${p.dev?'جهاز البصمة':(sites.find(s=>s.id===p.site)||{}).name||''}</span><b>${hm(p.t)}${p.pend?' ⏳':''}</b></li>`).join(''):'<li class="mut">لسه مفيش.</li>';
-  const out=pm(Date.now())||list.length%2===1;$('go').classList.toggle('out',out);$('goT').textContent=out?'تسجيل انصراف':'تسجيل حضور'}
-/* بعد الساعة 3 العصر الزرار بيبقى «انصراف» على طول (ما عدا الوردية الليلي) */
+  $('today').innerHTML=list.length?list.map((p,i)=>`<li><span>${i>0&&(pm(p.t)||i%2)?'انصراف':'حضور'} · ${p.dev?'جهاز البصمة':(sites.find(s=>s.id===p.site)||{}).name||''}</span><b>${hm(p.t)}${p.pend?' ⏳':''}</b></li>`).join(''):'<li class="mut">لسه مفيش.</li>';
+  const out=list.length>0&&(pm(Date.now())||list.length%2===1);$('go').classList.toggle('out',out);$('goT').textContent=out?'تسجيل انصراف':'تسجيل حضور'}
+/* أول بصمة في اليوم حضور؛ بعدها، بعد الساعة 3 العصر، أي بصمة انصراف (ما عدا الوردية الليلي) */
 function nightSh(){const h=staff&&staff.sh;if(!h)return false;const tm=x=>{const[a,b]=String(x).split(':').map(Number);return a*60+(b||0)};return tm(h.e||'17:00')<=tm(h.s||'09:00')}
 setInterval(()=>{try{if(me&&$('today'))renderToday()}catch(e){}},60000);
 const pos=()=>new Promise((ok,no)=>{if(!navigator.geolocation){no(new Error('nogeo'));return}navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:20000,maximumAge:0})});

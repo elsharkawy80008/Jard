@@ -352,6 +352,10 @@ async function tick(env, force) {
     await sendTo(env, vapid, owners, { title: "📊 التقرير الأسبوعي", body: "دوس هنا يتعمل التقرير PDF والنسخة الاحتياطية ويتبعتوا على إيميلك", url: "report.html?auto=1", tag: "weekly", need: true });
     run.weekly = true;
   }
+  /* 4) every night at 10 PM: the Vodafone Cash statement to the general manager */
+  if (cn.h >= 22 && owners.length && (await createOnce(env, "hr_secret/vc_" + cn.date, { t: now }))) {
+    try { await pushOwners(env, vapid, owners, { title: "💰 بيان فودافون كاش " + cn.date, body: await vcBrief(env, cn.date), url: "vc.html", tag: "vc-" + cn.date, need: true }); run.vc = true; } catch (e) { run.vcErr = String(e.message || e); }
+  }
   try { run.stops = await stopTick(env, C, owners, vapid, now); } catch (e) { run.stopErr = String(e.message || e); }
   lastRun = run;
   return run;
@@ -507,6 +511,37 @@ function loanState(l, ym) {
   return { paid, cur, left: Math.max(0, amt - paid - cur) };
 }
 
+/* ---- Vodafone Cash data (read only) ---- */
+async function vcData(env) {
+  const [st, days] = await Promise.all([getDoc(env, "vc_settings/main"), listCol(env, "vc_days")]);
+  const items = []; for (const d of Object.values(days)) for (const it of d.items || []) items.push({ ...it, date: it.date || d.date });
+  return { W: (st && st.wallets) || [], op: (st && st.opening) || {}, key: w => String(w || "").slice(0, 11), items };
+}
+function vcBalances(V, upTo) {
+  const b = {};
+  for (const w of V.W) { let o = 0; for (const k in V.op) if (V.key(k) === V.key(w)) o = +V.op[k] || 0; b[V.key(w)] = { wallet: w, opening: o, in: 0, out: 0, fees: 0, balance: 0 }; }
+  for (const it of V.items) { if (upTo && it.date > upTo) continue; const x = b[V.key(it.wallet)]; if (!x) continue; if (it.type === "وارد") x.in += +it.amount || 0; else x.out += +it.amount || 0; x.fees += +it.fee || 0; }
+  for (const x of Object.values(b)) x.balance = x.opening + x.in - x.out - x.fees;
+  return Object.values(b);
+}
+const egp = n => Math.round(n).toLocaleString("en-US");
+async function vcBrief(env, D) {
+  const V = await vcData(env), ops = V.items.filter(it => it.date === D); let i = 0, o = 0, f = 0;
+  for (const it of ops) { if (it.type === "وارد") i += +it.amount || 0; else o += +it.amount || 0; f += +it.fee || 0; }
+  const head = ops.length ? `${ops.length} عملية · وارد ${egp(i)} · صادر ${egp(o)} · رسوم ${egp(f)} ج` : "مفيش عمليات النهارده";
+  const bal = vcBalances(V).map(b => `…${String(b.wallet).slice(7, 11)}: ${egp(b.balance)}`).join(" | ");
+  return head + (bal ? "\nالرصيد: " + bal : "");
+}
+/* push to the general manager's phones (hr_push) and desktops (chat_push) */
+async function pushOwners(env, v, owners, msg) {
+  await sendTo(env, v, owners, msg);
+  const cp = await listCol(env, "chat_push");
+  for (const sub of Object.values(cp)) {
+    if (!sub.endpoint || !owners.includes(String(sub.email || "").toLowerCase())) continue;
+    try { await fetch(sub.endpoint, { method: "POST", body: await encrypt(JSON.stringify(msg), sub.p256dh, sub.auth), headers: { Authorization: await vapidAuth(sub.endpoint, v), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "3600", Urgency: "high" } }); } catch (e) {}
+  }
+}
+
 /* ---- tools the assistant can use ---- */
 const TOOLS = [
   { name: "employees", description: "قايمة الموظفين: الاسم، الكود، الوظيفة، المرتب الأساسي، البدلات، المواعيد، أيام الراحة، الفرع، شغال ولا لأ.", input_schema: { type: "object", properties: {} } },
@@ -518,6 +553,8 @@ const TOOLS = [
   { name: "trips", description: "مشاوير المندوبين (زيارات وتسليمات) في يوم.", input_schema: { type: "object", properties: { date: { type: "string", description: "YYYY-MM-DD" } } } },
   { name: "inventory_search", description: "ابحث عن صنف في الجرد بالاسم أو الكود أو اللون أو النوع، ويرجّع الكمية في كل مخزن.", input_schema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
   { name: "inventory_overview", description: "ملخص المخازن: كل مخزن فيه كام صنف وكام قطعة، وآخر جرد إمتى.", input_schema: { type: "object", properties: {} } },
+  { name: "cash_day", description: "فودافون كاش: كل عمليات يوم معيّن (افتراضي النهارده) بالساعة والمحفظة والنوع (وارد/صادر) والمبلغ والرسوم والرقم التاني والاسم، وإجمالي كل محفظة، ورصيد كل محفظة آخر اليوم.", input_schema: { type: "object", properties: { date: { type: "string", description: "YYYY-MM-DD" } } } },
+  { name: "cash_balances", description: "فودافون كاش: رصيد كل محفظة دلوقتي (رصيد البداية + الوارد − الصادر − الرسوم).", input_schema: { type: "object", properties: {} } },
   { name: "cash_summary", description: "فودافون كاش: الوارد والصادر والعمولات لكل محفظة من تاريخ لتاريخ (افتراضي الشهر ده).", input_schema: { type: "object", properties: { from: { type: "string" }, to: { type: "string" } } } },
 ];
 const INV = env => cached("inv", async () => {
@@ -598,6 +635,13 @@ async function runTool(env, name, a = {}) {
     for (const r of rows) { const s = (st[r.store] ||= { store: r.store, items: 0, pieces: 0, last_count: "" }); s.items++; s.pieces += r.qty; if (r.date > s.last_count) s.last_count = r.date; }
     return Object.values(st);
   }
+  if (name === "cash_day") {
+    const D = a.date || today, V = await vcData(env), ops = V.items.filter(it => it.date === D).sort((x, y) => (x.t || 0) - (y.t || 0)), w = {};
+    for (const it of ops) { const x = (w[V.key(it.wallet)] ||= { wallet: it.wallet, in: 0, out: 0, fees: 0, n: 0 }); x.n++; if (it.type === "وارد") x.in += +it.amount || 0; else x.out += +it.amount || 0; x.fees += +it.fee || 0; }
+    return { date: D, operations: ops.length, per_wallet: Object.values(w), balances_end_of_day: vcBalances(V, D).map(b => ({ wallet: b.wallet, balance: b.balance })),
+      list: ops.slice(0, 80).map(it => ({ time: it.t ? cairo(it.t).hm : "", type: it.type, wallet: it.wallet, amount: +it.amount || 0, fee: +it.fee || 0, other: it.other || undefined, name: it.name || undefined, note: it.note || undefined })) };
+  }
+  if (name === "cash_balances") { const V = await vcData(env); return { as_of: cairo(Date.now()).date + " " + cairo(Date.now()).hm, wallets: vcBalances(V) }; }
   if (name === "cash_summary") {
     const from = a.from || ymNow() + "-01", to = a.to || today;
     const days = await query(env, "vc_days", "date", "GREATER_THAN_OR_EQUAL", from);
@@ -637,7 +681,14 @@ async function askClaude(env, q, history) {
 /* free fallback: Cloudflare AI with the main facts pasted in (no tools) */
 async function askCF(env, q) {
   const [day, loans, alerts, inv, over] = await Promise.all([runTool(env, "attendance_day", {}), runTool(env, "loans"), runTool(env, "presence_alerts", { days: 2 }), runTool(env, "inventory_search", { query: q.replace(/[؟?]/g, "").split(/\s+/).filter(w => w.length > 2).slice(-2).join(" ") }), runTool(env, "inventory_overview")]);
-  const ctx = JSON.stringify({ attendance_today: day, loans, alerts, inventory_matches: inv, stores: over }).slice(0, 24000);
+  let cash;
+  if (/كاش|فودافون|محفظ|تحويل|حو[ّ]?ل|رصيد|وارد|صادر|رسوم|عمول/.test(q)) {
+    const t = cairo(Date.now()).date, y = addDays(t, -1);
+    cash = { today: await runTool(env, "cash_day", { date: t }), balances_now: await runTool(env, "cash_balances") };
+    if (/امبارح|أمس|امس/.test(q)) cash.yesterday = await runTool(env, "cash_day", { date: y });
+    if (/شهر|الشهر/.test(q)) cash.month = await runTool(env, "cash_summary", {});
+  }
+  const ctx = JSON.stringify(cash ? { vodafone_cash: cash, stores: over } : { attendance_today: day, loans, alerts, inventory_matches: inv, stores: over }).slice(0, 24000);
   const r = await env.AI.run(env.AI_MODEL || "@cf/meta/llama-3.3-70b-instruct-fp8-fast", { max_tokens: 500, messages: [{ role: "system", content: SYS() + "\nالبيانات:\n" + ctx }, { role: "user", content: q }] });
   return String(r.response || "").trim();
 }

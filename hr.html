@@ -137,7 +137,7 @@ nav a.on{color:var(--ivory);border-bottom-color:var(--gold);font-weight:600}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--sand)}.dot.live{background:var(--gold2)}.dot.err{background:var(--red)}
 </style>
 <header>
-  <div class="hd"><div class="brandbox"><svg class="mark" viewBox="150 131 203 448" role="img" aria-label="شعار مجموعة الشرقاوي"><use href="#lgsym" width="501.84" height="772.64"/></svg><div><h1 id="co">مجموعة الشرقاوي للمفروشات</h1><small>EL SHARKAWY GROUP · HR</small></div></div><span class="hdr"><a class="back" href="./">الجرد ←</a><a class="back" href="vc.html">كاش</a><span class="sync"><span class="dot" id="dot"></span><span id="syncTxt">جاري التحميل…</span></span></span></div>
+  <div class="hd"><div class="brandbox"><svg class="mark" viewBox="150 131 203 448" role="img" aria-label="شعار مجموعة الشرقاوي"><use href="#lgsym" width="501.84" height="772.64"/></svg><div><h1 id="co">مجموعة الشرقاوي للمفروشات</h1><small>EL SHARKAWY GROUP · HR</small></div></div><span class="hdr"><a class="back" href="./">الجرد ←</a><a class="back" href="vc.html">كاش</a><a class="back" href="report.html">📊 التقرير والنسخة</a><span class="sync"><span class="dot" id="dot"></span><span id="syncTxt">جاري التحميل…</span></span></span></div>
   <nav id="nav">
     <a href="#home">النهارده</a><a href="#employees">الموظفين</a><a href="#shifts">المواعيد</a><a href="#attendance">الحضور</a><a href="#adjust">حوافز وجزاءات</a><a href="#loans">السلف</a><a href="#payroll">المرتبات</a><a href="#holidays">الإجازات الرسمية</a><a href="#trips">المشاوير</a><a href="#device">جهاز البصمة</a><a href="#setup">الإعدادات</a>
   </nav>
@@ -313,6 +313,7 @@ tfoot td{font-weight:700;background:var(--steel)}
   .slip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
   @media(max-width:700px){.slip{grid-template-columns:1fr}}
   .slip table td:last-child{text-align:end}
+  .wa{border:0;border-radius:8px;background:#1f8a4c;color:#fff;font:700 11px Cairo;padding:2px 7px;cursor:pointer;margin-inline-start:4px}.wa:disabled{background:#bbb;cursor:not-allowed}@media print{.wa{display:none}}
   .netline{display:flex;justify-content:space-between;align-items:baseline;background:var(--brand);color:var(--ivory);border-bottom:5px solid var(--gold);border-radius:8px;padding:14px 18px;margin:16px 0;font-size:18px}
   .netline b{font-size:34px;color:var(--gold2)}
   .slipHead{display:flex;justify-content:space-between;gap:16px;align-items:center;border-bottom:2px solid var(--gold);padding-bottom:12px;margin-bottom:12px}.slipHead .full{height:120px;width:auto;flex:none}
@@ -349,6 +350,15 @@ tfoot td{font-weight:700;background:var(--steel)}
     <p class="help">المندوب بيسجّل من أبلكيشن «بصمة الشرقاوي» ← تاب «🚚 المشاوير». بيظهر للموظفين اللي وظيفتهم فيها «مندوب» أو اللي متعلّم عليهم «مندوب توصيل».</p>
   </div>
   <div class="panel" id="trRcpt" hidden></div>
+  <div class="panel">
+    <h3>تقييم المندوبين والعربيات</h3>
+    <div class="grid"><div><label for="rv-from">من</label><input id="rv-from" type="date"></div><div><label for="rv-to">لحد</label><input id="rv-to" type="date"></div>
+      <div><label>بسرعة</label><div class="tools"><button class="btn ghost" type="button" data-rv="week">الأسبوع ده</button><button class="btn ghost" type="button" data-rv="month">الشهر ده</button><button class="btn ghost" type="button" data-rv="last">الشهر اللي فات</button></div></div></div>
+    <div class="tw" style="margin-top:10px"><table><thead><tr><th>المندوب</th><th>أيام شغل</th><th>تسليمات</th><th>زيارات</th><th>تسليم/يوم</th><th>متوسط بين المشاوير</th><th>أول/آخر مشوار</th><th>كيلومترات</th><th>بنزين</th><th>كم/لتر</th><th>تكلفة الكيلو</th></tr></thead><tbody id="rvRows"></tbody></table></div>
+    <p class="help">الكيلومترات من قرايات العداد اللي المندوب بيصوّرها (أول وآخر اليوم ومع كل تفويل). «متوسط بين المشاوير» = متوسط الوقت بين كل مشوار واللي بعده في نفس اليوم.</p>
+    <h3 style="margin-top:14px">سجل البنزين والعداد</h3>
+    <div class="tw"><table class="stack"><thead><tr><th>التاريخ</th><th>المندوب</th><th>النوع</th><th>العداد</th><th>لترات</th><th>المبلغ</th><th></th></tr></thead><tbody id="fuRows"></tbody></table></div>
+  </div>
 </section>
 
 <section id="v-device">
@@ -562,7 +572,26 @@ S.sites={};S.mp={};S.staff={};S.mgrs={};S.roster=null;S.chk={};S.push={};
 /* ---------- trips (خط سير المندوبين) ---------- */
 S.trips={};const tripImg=new Map();
 const getImg=id=>{if(!tripImg.has(id))tripImg.set(id,db.doc('hr_tripimg/'+id).get().then(d=>d.exists?d.data().data:'').catch(()=>''));return tripImg.get(id)};
-function rTrips(){const sel=$('#tr-emp');if(!sel)return;
+S.fuel={};
+function rvRange(k){const d=new Date(),y=d.getFullYear(),m=d.getMonth();let f,t=today();
+  if(k==='week'){const x=new Date(d);x.setDate(d.getDate()-((d.getDay()+1)%7));f=ymd(x)}else if(k==='month')f=ymd(new Date(y,m,1));else{f=ymd(new Date(y,m-1,1));t=ymd(new Date(y,m,0))}
+  $('#rv-from').value=f;$('#rv-to').value=t;rRev()}
+const fi=v=>Math.round(+v||0).toLocaleString('en-US');
+function rRev(){if(!$('#rvRows'))return;if(!$('#rv-from').value){rvRange('month');return}
+  const F=$('#rv-from').value,T=$('#rv-to').value||today(),inR=t=>{const d=ymd(new Date(t));return d>=F&&d<=T};
+  const trips=Object.values(S.trips).filter(x=>inR(x.t)),fuel=Object.values(S.fuel).filter(x=>inR(x.t));
+  const ids=[...new Set([...trips,...fuel].map(x=>x.emp))];const tm=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes()};const hhm=m=>`${Math.floor(m/60)}:${String(Math.round(m%60)).padStart(2,'0')}`;
+  const rows=ids.map(id=>{const tr=trips.filter(x=>x.emp===id).sort((a,b)=>a.t-b.t),fu=fuel.filter(x=>x.emp===id);
+    const byDay={};for(const x of tr)(byDay[ymd(new Date(x.t))]||=[]).push(x);const days=Object.keys(byDay).length;
+    let gaps=[],firsts=[],lasts=[];for(const L of Object.values(byDay)){firsts.push(tm(L[0].t));lasts.push(tm(L[L.length-1].t));for(let i=1;i<L.length;i++)gaps.push((L[i].t-L[i-1].t)/60000)}
+    const avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:0,dl=tr.filter(x=>x.kind==='delivery').length,kms=fu.map(x=>+x.km).filter(Boolean);
+    const km=kms.length>1?Math.max(...kms)-Math.min(...kms):0,lit=fu.reduce((s,x)=>s+(+x.liters||0),0),cost=fu.reduce((s,x)=>s+(+x.amount||0),0);
+    return{name:S.emps[id]?.name||(tr[0]||fu[0]).name,days,dl,vs:tr.length-dl,perDay:days?dl/days:0,gap:avg(gaps),first:avg(firsts),last:avg(lasts),km,lit,cost}}).sort((a,b)=>b.perDay-a.perDay);
+  $('#rvRows').innerHTML=rows.length?rows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td class="n">${r.days}</td><td class="n">${r.dl}</td><td class="n">${r.vs}</td><td class="n"><b>${r.perDay.toFixed(1)}</b></td><td class="n">${r.gap?Math.round(r.gap)+' د':'—'}</td><td class="n">${r.days?hhm(r.first)+' – '+hhm(r.last):'—'}</td><td class="n">${r.km?fi(r.km)+' كم':'—'}</td><td class="n">${r.lit?r.lit.toFixed(1)+' ل / '+fi(r.cost)+' ج':'—'}</td><td class="n">${r.km&&r.lit?(r.km/r.lit).toFixed(1):'—'}</td><td class="n">${r.km&&r.cost?(r.cost/r.km).toFixed(2):'—'}</td></tr>`).join(''):'<tr><td colspan="11" class="mut">مفيش مشاوير في الفترة دي.</td></tr>';
+  const fl=fuel.sort((a,b)=>b.t-a.t).slice(0,60);
+  $('#fuRows').innerHTML=fl.length?fl.map(x=>`<tr><td class="n">${new Date(x.t).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</td><td>${esc(S.emps[x.emp]?.name||x.name)}</td><td>${x.kind==='fuel'?'⛽ بنزين':'🚗 عداد'}</td><td class="n">${fi(x.km)}</td><td class="n">${x.liters||''}</td><td class="n">${x.amount?fi(x.amount):''}</td><td><button class="btn ghost" type="button" data-fuimg="${esc(x.img)}">الصورة</button></td></tr>`).join(''):'<tr><td colspan="7" class="mut">مفيش تسجيلات بنزين أو عداد في الفترة دي.</td></tr>'}
+document.addEventListener('click',e=>{const q=e.target.closest('[data-rv]');if(q)rvRange(q.dataset.rv);const im=e.target.closest('[data-fuimg]');if(im)getImg(im.dataset.fuimg).then(u=>{if(u){const w=window.open('');if(w)w.document.write('<img src="'+u+'" style="max-width:100%">')}else toast('الصورة مش موجودة',true)})});
+function rTrips(){const sel=$('#tr-emp');if(!sel)return;rRev();
   const reps=[...new Set(Object.values(S.trips).map(x=>x.emp))].map(id=>S.emps[id]).filter(Boolean);
   for(const e of empList())if((e.rep||/مندوب/.test(e.job||''))&&!reps.includes(e))reps.push(e);
   if(document.activeElement!==sel){const v=sel.value;sel.innerHTML=reps.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')||'<option value="">مفيش مندوبين</option>';sel.value=v||(reps[0]&&reps[0].id)||''}
@@ -571,7 +600,7 @@ function rTrips(){const sel=$('#tr-emp');if(!sel)return;
   $('#trRows').innerHTML=L.length?L.map((x,i)=>`<tr><td class="n">${i+1}</td><td class="n">${new Date(x.t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})}</td><td>${x.kind==='delivery'?'📦 تسليم':'📍 زيارة'}</td><td><b>${esc(x.client)}</b>${x.phone?`<br><small dir="ltr">${esc(x.phone)}</small>`:''}</td><td>${esc(x.note||'')}${x.signer?`<br><small>المستلم: ${esc(x.signer)}</small>`:''}</td><td><a class="lnk" href="https://maps.google.com/?q=${x.lat},${x.lng}" target="_blank" rel="noopener">الخريطة</a><br><small>±${num(x.acc)} م</small></td><td><button class="btn ghost" type="button" data-trv="${esc(x.id)}">${x.kind==='delivery'?'الإيصال':'الصور'}</button></td></tr>`).join(''):'<tr><td colspan="7" class="mut">مفيش مشاوير متسجّلة في اليوم ده.</td></tr>';
   const pts=L.map(x=>x.lat+','+x.lng);$('#trRoute').hidden=!pts.length;if(pts.length)$('#trRoute').href='https://www.google.com/maps/dir/'+pts.slice(0,25).join('/');
   $('#trSum').textContent=L.length?`${L.length} مشوار (${L.filter(x=>x.kind==='delivery').length} تسليم) — من ${new Date(L[0].t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})} لـ ${new Date(L[L.length-1].t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})}`:''}
-$('#tr-emp').onchange=$('#tr-day').onchange=()=>{$('#trRcpt').hidden=true;rTrips()};
+$('#tr-emp').onchange=$('#tr-day').onchange=()=>{$('#trRcpt').hidden=true;rTrips()};$('#rv-from').onchange=$('#rv-to').onchange=rRev;
 $('#trRows').onclick=async e=>{const b=e.target.closest('[data-trv]');if(!b)return;const x={id:b.dataset.trv,...S.trips[b.dataset.trv]},box=$('#trRcpt'),d=new Date(x.t);
   box.hidden=false;box.innerHTML=`<div class="slipHead"><div><div class="ruqaa" style="font-size:20px">${esc(S.cfg.company||'مجموعة الشرقاوي')}</div><div class="mut">${x.kind==='delivery'?'إيصال استلام بضاعة':'زيارة عميل'}</div></div><div class="mut">${d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} — ${d.toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'})}</div></div>
     <p><b>العميل:</b> ${esc(x.client)} ${x.phone?' · <span dir="ltr">'+esc(x.phone)+'</span>':''}<br><b>المندوب:</b> ${esc(S.emps[x.emp]?.name||x.name)}<br>${x.note?'<b>البيان:</b> '+esc(x.note)+'<br>':''}<b>المكان:</b> <a class="lnk" href="https://maps.google.com/?q=${x.lat},${x.lng}" target="_blank" rel="noopener">${x.lat}, ${x.lng}</a></p>
@@ -787,12 +816,22 @@ function rPay(){$('#payMonth').value=V.month;
   const res=empList().map(e=>compute(e,V.month));const t={};
   const K=['salary','allow','otAmt','bonus','earn','absAmt','unpaidAmt','lateAmt','earlyAmt','pen','advance','fixed','ded','net'];K.forEach(k=>t[k]=res.reduce((s,r)=>s+r.M[k],0));
   $('#kEarn').textContent=fmt(t.earn);$('#kDed').textContent=fmt(t.ded);$('#kNet').textContent=fmt(t.net)+' '+(S.cfg.currency||'');
-  $('#payRows').innerHTML=res.map(({e,T,M})=>`<tr><td><a class="lnk" data-slip="${esc(e.id)}"><b>${esc(e.name)}</b></a></td><td class="n">${T.present}/${T.workdays}</td><td class="n ${T.absent?'t-red':''}">${T.absent+T.unpaid}</td><td class="n">${hm(T.late+T.early)}</td><td class="n">${hm(M.otMin)}</td><td class="n">${fmt(M.salary+M.allow)}</td><td class="n t-ok">${fmt(M.otAmt)}</td><td class="n t-ok">${fmt(M.bonus)}</td><td class="n"><b>${fmt(M.earn)}</b></td><td class="n t-red">${fmt(M.absAmt+M.unpaidAmt)}</td><td class="n t-red">${fmt(M.lateAmt+M.earlyAmt)}</td><td class="n t-red">${fmt(M.pen)}</td><td class="n t-red">${fmt(M.advance)}</td><td class="n t-red">${fmt(M.fixed)}</td><td class="n t-red"><b>${fmt(M.ded)}</b></td><td class="n"><b>${fmt(M.net)}</b></td></tr>`).join('')||`<tr><td colspan="16" class="empty">مفيش موظفين.</td></tr>`;
+  $('#payRows').innerHTML=res.map(({e,T,M})=>`<tr><td><a class="lnk" data-slip="${esc(e.id)}"><b>${esc(e.name)}</b></a> <button type="button" class="wa" data-wa="${esc(e.id)}" title="ابعت القسيمة واتساب" aria-label="ابعت قسيمة ${esc(e.name)} واتساب"${waPhone(e.phone)?'':' disabled'}>واتساب</button></td><td class="n">${T.present}/${T.workdays}</td><td class="n ${T.absent?'t-red':''}">${T.absent+T.unpaid}</td><td class="n">${hm(T.late+T.early)}</td><td class="n">${hm(M.otMin)}</td><td class="n">${fmt(M.salary+M.allow)}</td><td class="n t-ok">${fmt(M.otAmt)}</td><td class="n t-ok">${fmt(M.bonus)}</td><td class="n"><b>${fmt(M.earn)}</b></td><td class="n t-red">${fmt(M.absAmt+M.unpaidAmt)}</td><td class="n t-red">${fmt(M.lateAmt+M.earlyAmt)}</td><td class="n t-red">${fmt(M.pen)}</td><td class="n t-red">${fmt(M.advance)}</td><td class="n t-red">${fmt(M.fixed)}</td><td class="n t-red"><b>${fmt(M.ded)}</b></td><td class="n"><b>${fmt(M.net)}</b></td></tr>`).join('')||`<tr><td colspan="16" class="empty">مفيش موظفين.</td></tr>`;
   $('#payFoot').innerHTML=res.length?`<tr><td>الإجمالي</td><td></td><td></td><td></td><td></td><td class="n">${fmt(t.salary+t.allow)}</td><td class="n">${fmt(t.otAmt)}</td><td class="n">${fmt(t.bonus)}</td><td class="n">${fmt(t.earn)}</td><td class="n">${fmt(t.absAmt+t.unpaidAmt)}</td><td class="n">${fmt(t.lateAmt+t.earlyAmt)}</td><td class="n">${fmt(t.pen)}</td><td class="n">${fmt(t.advance)}</td><td class="n">${fmt(t.fixed)}</td><td class="n">${fmt(t.ded)}</td><td class="n">${fmt(t.net)}</td></tr>`:''}
+/* payslip as a WhatsApp message to the employee's own phone */
+function waPhone(p){let d=String(p||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.length===11&&d.startsWith('01'))d='2'+d;else if(d.length===10&&d.startsWith('1'))d='20'+d;return d.length>=11?d:''}
+function slipText(r){const{e,T,M}=r,c=' '+(S.cfg.currency||'ج.م'),f=v=>fmt(v)+c,L=[];
+  L.push(`*${S.cfg.company||'مجموعة الشرقاوي'}*`,`قسيمة مرتب شهر ${V.month}`,`الاسم: ${e.name}${e.code?' — كود '+e.code:''}`,'');
+  L.push('*المستحقات*',`المرتب الأساسي: ${f(M.salary)}`);if(M.allow)L.push(`البدلات: ${f(M.allow)}`);if(M.otAmt)L.push(`عمل إضافي (${hm(M.otMin)} ساعة): ${f(M.otAmt)}`);if(M.bonus)L.push(`حوافز ومكافآت: ${f(M.bonus)}`);L.push(`الإجمالي: ${f(M.earn)}`,'');
+  L.push('*الخصومات*');if(M.absAmt)L.push(`غياب ${T.absent} يوم: ${f(M.absAmt)}`);if(M.unpaidAmt)L.push(`بدون مرتب ${T.unpaid} يوم: ${f(M.unpaidAmt)}`);if(M.lateAmt)L.push(`تأخير (${hm(T.late)}): ${f(M.lateAmt)}`);if(M.earlyAmt)L.push(`انصراف مبكر: ${f(M.earlyAmt)}`);if(M.pen)L.push(`جزاءات: ${f(M.pen)}`);if(M.advOnce)L.push(`سلفة / خصم: ${f(M.advOnce)}`);
+  for(const l of r.loans)L.push(`قسط سلفة: ${f(l.cur)} (الباقي ${f(l.left)})`);if(M.fixed)L.push(`خصم ثابت / تأمينات: ${f(M.fixed)}`);L.push(`الإجمالي: ${f(M.ded)}`,'');
+  L.push(`*صافي المرتب: ${f(M.net)}*`,`أيام الحضور ${T.present} من ${T.workdays}`);return L.join('\n')}
+function sendSlip(id){const e=S.emps[id];if(!e)return;const ph=waPhone(e.phone);if(!ph){toast(`مفيش رقم موبايل لـ ${e.name}. ضيفه من صفحة الموظف.`,true);return}
+  window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(slipText(compute(e,V.month))),'_blank','noopener')}
 function rSlip(){const r=compute(S.emps[V.slip],V.month),{e,T,M}=r;$('#payMain').hidden=true;const b=$('#slipBox');b.hidden=false;
   $('#payTitle').textContent='قسيمة مرتب '+V.month;
   const L=(a,v,c='')=>`<tr><td>${a}</td><td class="n ${c}">${fmt(v)}</td></tr>`;
-  b.innerHTML=`<div class="tools" style="margin-bottom:12px"><button class="btn ghost" id="slipBack">→ كل الموظفين</button></div>
+  b.innerHTML=`<div class="tools" style="margin-bottom:12px"><button class="btn ghost" id="slipBack">→ كل الموظفين</button><button class="btn" type="button" id="slipWa" style="background:#1f8a4c;border-color:#1f8a4c;color:#fff">ابعتها واتساب${e.phone?'':' (مفيش رقم)'}</button></div>
   <div class="panel"><div class="slipHead"><div><div class="ruqaa" style="font-size:20px">${esc(S.cfg.company||'')}</div><div class="mut" style="font-size:14px">قسيمة مرتب شهر ${V.month}</div><h3 style="font-size:26px;margin:4px 0 0">${esc(e.name)}</h3><p class="mut" style="margin:4px 0 0">كود ${esc(e.code||'—')}${e.job?' · '+esc(e.job):''} · الوردية ${esc(e.start)}–${esc(e.end)} · أجر اليوم ${fmt(M.daily)}</p></div><svg class="full" viewBox="84 131 334 511" role="img" aria-label="شعار مجموعة الشرقاوي"><use href="#lgsym" width="501.84" height="772.64"/></svg></div>
   <div class="netline"><span>صافي المرتب</span><b class="num">${fmt(M.net)} ${esc(S.cfg.currency||'')}</b></div>
   <div class="slip"><div class="tw"><table><thead><tr><th>المستحقات</th><th></th></tr></thead><tbody>${L('المرتب الأساسي',M.salary)}${L('البدلات',M.allow)}${L(`عمل إضافي (${hm(M.otMin)} ساعة)`,M.otAmt,'t-ok')}${L('حوافز ومكافآت',M.bonus,'t-ok')}</tbody><tfoot>${L('الإجمالي',M.earn)}</tfoot></table></div>
@@ -800,9 +839,9 @@ function rSlip(){const r=compute(S.emps[V.slip],V.month),{e,T,M}=r;$('#payMain')
   <p class="help">أيام عمل ${T.workdays} · حضور ${T.present} · غياب ${T.absent} · إجازات ${T.leave+T.unpaid} · شغل في أيام راحة ${T.offWork}${T.missOut?` · <span class="t-red">من غير بصمة انصراف: ${T.missOut} يوم</span>`:''}</p></div>
   ${r.adj.length?`<div class="panel"><h3>الحركات</h3><div class="tw"><table class="stack"><thead><tr><th>التاريخ</th><th>النوع</th><th>القيمة</th><th>ملاحظة</th></tr></thead><tbody>${r.adj.map(a=>`<tr><td class="n">${esc(a.date)}</td><td>${esc(ADJ[a.type]||a.type)}</td><td class="n">${fmt(a.amount)}</td><td>${esc(a.note||'')}</td></tr>`).join('')}</tbody></table></div></div>`:''}
   <div class="panel"><h3>تفاصيل الأيام</h3><div class="tw"><table class="stack"><thead><tr><th>التاريخ</th><th>اليوم</th><th>حضور</th><th>انصراف</th><th>الحالة</th><th>تأخير (د)</th><th>مبكر (د)</th><th>إضافي</th></tr></thead><tbody>${r.days.map(d=>`<tr class="${d.cls}"><td class="n">${d.ds}</td><td>${d.wd}</td><td class="n">${esc(d.cin)}</td><td class="n">${esc(d.cout)}</td><td>${esc(d.label)}${d.note?` <span class="mut">(${esc(d.note)})</span>`:''}</td><td class="n">${d.late||''}</td><td class="n">${d.early||''}</td><td class="n">${d.ot?hm(d.ot):''}</td></tr>`).join('')}</tbody></table></div></div>`;
-  $('#slipBack').onclick=()=>{V.slip=null;rPay()}}
+  $('#slipBack').onclick=()=>{V.slip=null;rPay()};$('#slipWa').onclick=()=>sendSlip(e.id)}
 $('#payMonth').onchange=e=>{if(e.target.value){V.month=e.target.value;rPay()}};
-$('#payRows').onclick=e=>{const a=e.target.closest('[data-slip]');if(a){V.slip=a.dataset.slip;rPay();scrollTo(0,0)}};
+$('#payRows').onclick=e=>{const w=e.target.closest('[data-wa]');if(w){sendSlip(w.dataset.wa);return}const a=e.target.closest('[data-slip]');if(a){V.slip=a.dataset.slip;rPay();scrollTo(0,0)}};
 
 let XL=null;
 function loadXLSX(){return XL||(XL=new Promise((ok,no)=>{const s=document.createElement('script');s.src='xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{XL=null;no(new Error('مكتبة Excel مفتحتش — جرب تاني'))};document.head.appendChild(s)}))}
@@ -957,7 +996,8 @@ timer=setTimeout(()=>{if(!S.ready)setSync('err','مش قادر يوصل للبي
   db.collection('hr_sites').onSnapshot(q=>{S.sites={};q.docs.forEach(d=>S.sites[d.id]=d.data());rSites();rMgr()},()=>{});
   db.collection('hr_staff').onSnapshot(q=>{S.staff={};q.docs.forEach(d=>S.staff[d.id]=d.data());rMgr();rPres()},()=>{});
   db.collection('hr_check',['sent','>',Date.now()-3*864e5]).onSnapshot(q=>{S.chk={};q.docs.forEach(d=>S.chk[d.id]=d.data());rPres()},()=>{});
-  db.collection('hr_trips',['t','>',Date.now()-60*864e5]).onSnapshot(q=>{S.trips={};q.docs.forEach(d=>S.trips[d.id]=d.data());if(location.hash==='#trips')rTrips()},()=>{});
+  db.collection('hr_fuel',['t','>',Date.now()-120*864e5]).onSnapshot(q=>{S.fuel={};q.docs.forEach(d=>S.fuel[d.id]=d.data());if(location.hash==='#trips')rTrips()},()=>{});
+  db.collection('hr_trips',['t','>',Date.now()-120*864e5]).onSnapshot(q=>{S.trips={};q.docs.forEach(d=>S.trips[d.id]=d.data());if(location.hash==='#trips')rTrips()},()=>{});
   db.collection('hr_push').onSnapshot(q=>{S.push={};q.docs.forEach(d=>S.push[d.id]=1);rPres()},()=>{});
   db.collection('hr_managers').onSnapshot(q=>{S.mgrs={};q.docs.forEach(d=>S.mgrs[d.id]=d.data());rMgr()},()=>{});
   db.collection('hr_roster').onSnapshot(q=>{S.roster={};q.docs.forEach(d=>S.roster[d.id]=d.data());syncRoster()},()=>{});

@@ -24,6 +24,7 @@ export default {
     if (ctx && Date.now() - lastTick > 180000) { lastTick = Date.now(); ctx.waitUntil(tick(env).catch(() => {})); }
     if (ctx && Date.now() - lastChat > 25000) { lastChat = Date.now(); ctx.waitUntil(chatTick(env).catch(() => {})); }
     if (path === "/ask") return handleAsk(req, env);
+    if (path === "/mail") return handleMail(req, env);
     if (path === "" || path === "/") return text("ZK ADMS receiver — OK");
     if (path === "/presence") { try { return text("presence OK " + JSON.stringify(await tick(env, true))); } catch (e) { return text("presence ERROR: " + (e && e.message || e), 500); } }
     if (env.ALLOWED_SN && sn && sn !== env.ALLOWED_SN) return text("FORBIDDEN", 403);
@@ -327,6 +328,12 @@ async function tick(env, force) {
     const to = owners.concat(Object.entries(C.mgrs).filter(([, m]) => site && m.site === site).map(([m]) => m));
     await sendTo(env, vapid, [...new Set(to)], { title: "⚠️ تنبيه تواجد", body, url: "me.html#alerts", tag: "alert-" + cid });
   }
+  /* 3) Friday 10 AM: remind the general manager to send the weekly report + backup (one tap) */
+  const cn = cairo(now);
+  if (weekday(cn.date) === 5 && cn.h >= 10 && owners.length && (await createOnce(env, "hr_secret/week_" + cn.date, { t: now }))) {
+    await sendTo(env, vapid, owners, { title: "📊 التقرير الأسبوعي", body: "دوس هنا يتعمل التقرير PDF والنسخة الاحتياطية ويتبعتوا على إيميلك", url: "report.html?auto=1", tag: "weekly", need: true });
+    run.weekly = true;
+  }
   lastRun = run;
   return run;
 }
@@ -609,5 +616,19 @@ async function handleAsk(req, env) {
     else if (env.AI) text = await askCF(env, String(q));
     else return jres({ error: "المساعد لسه متوصلش بمخ: محتاج ANTHROPIC_KEY أو Cloudflare AI." }, 503);
     return jres({ text });
+  } catch (e) { return jres({ error: String(e && e.message || e).slice(0, 300) }, /token|signature|key/.test(String(e && e.message)) ? 401 : 500); }
+}
+
+/* ---- email (Resend) for the weekly report: owner only, body passed through untouched ---- */
+async function handleMail(req, env) {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  try {
+    const pay = await verifyIdToken(env, (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""));
+    const H = await HR(env), owners = (H.cfg.owners || []).map(x => String(x).toLowerCase());
+    if (!pay.email_verified || !owners.includes(String(pay.email || "").toLowerCase())) return jres({ error: "للمدير العام بس." }, 403);
+    if (!env.RESEND_KEY) return jres({ error: "مفتاح الإيميل (RESEND_KEY) لسه متحطش في Cloudflare" }, 503);
+    const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + env.RESEND_KEY, "Content-Type": "application/json" }, body: req.body });
+    const t = await r.text();
+    return new Response(t, { status: r.status, headers: { ...CORS, "Content-Type": "application/json" } });
   } catch (e) { return jres({ error: String(e && e.message || e).slice(0, 300) }, /token|signature|key/.test(String(e && e.message)) ? 401 : 500); }
 }

@@ -151,6 +151,15 @@ main.tripping>:not(#tabs):not(#trip){display:none!important}
   <div class="card" id="notif" hidden><b>🔔 فعّل الإشعارات</b><div class="mut" id="notifS">عشان يوصلك «تأكيد التواجد» والتنبيهات حتى والأبلكيشن مقفول.</div><button class="btn gold full" type="button" id="notifGo">تفعيل الإشعارات</button></div>
   <section id="trip" hidden aria-label="المشاوير">
     <div class="tk"><button type="button" id="tkV">📍 زيارة</button><button type="button" id="tkD" class="dl">📦 تسليم</button></div>
+    <div class="tk"><button type="button" id="tkO" style="min-height:60px;font-size:17px;background:#4A5B5C">🚗 عداد العربية</button><button type="button" id="tkF" style="min-height:60px;font-size:17px;background:#8a6a2f">⛽ بنزين</button></div>
+    <form class="card" id="ff" hidden autocomplete="off">
+      <b id="ffT">⛽ بنزين</b>
+      <label for="ffK">قراية العداد (كيلومتر)</label><input id="ffK" type="number" inputmode="numeric" min="0" required>
+      <div id="ffFuel"><div class="row2"><div><label for="ffL">لترات</label><input id="ffL" type="number" inputmode="decimal" min="0" step="0.1"></div><div><label for="ffA">المبلغ (ج.م)</label><input id="ffA" type="number" inputmode="decimal" min="0"></div></div></div>
+      <label id="ffPL">صورة الإيصال</label><div id="ffPh"><label class="phb" aria-label="صوّر">📷<input type="file" id="ffF" accept="image/*" capture="environment" hidden></label></div>
+      <button class="btn gold full" type="submit" id="ffGo">💾 حفظ</button><button class="btn full" type="button" id="ffX">إلغاء</button>
+      <div id="ffM" class="mut" style="margin-top:6px"></div>
+    </form>
     <form class="card" id="tf" hidden autocomplete="off">
       <b id="tfT">زيارة</b>
       <label for="tfC">اسم العميل / المكان</label><input id="tfC" required maxlength="80">
@@ -285,7 +294,7 @@ function startChat(u,name){uidMe=u.uid;myName=name||u.displayName||'';$('tabs').
 
 /* ---------- trips: visits & deliveries for reps (خط سير المندوب) ---------- */
 let TR=[],trKind='visit',trPics=[],sigDirty=false;
-function startTrips(){$('tT').hidden=false;if(location.hash==='#trip')setTimeout(()=>tab('trip'),0);
+function startTrips(){$('tT').hidden=false;startFuel();if(location.hash==='#trip')setTimeout(()=>tab('trip'),0);
   db.collection('hr_trips',['email','==',me]).onSnapshot(q=>{TR=q.docs.map(d=>({id:d.id,...d.data()}));rTrips()},()=>{});
   $('tkV').onclick=()=>openTrip('visit');$('tkD').onclick=()=>openTrip('delivery');$('tfX').onclick=()=>{$('tf').hidden=true};
   $('tfF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(trPics.length>=3){$('tfM').textContent='أقصى حاجة 3 صور.';return}
@@ -313,7 +322,28 @@ async function saveTrip(ev){ev.preventDefault();const cl=$('tfC').value.trim();i
   catch(e){$('tfM').textContent=e&&e.code===1?'لازم تسمح بالموقع.':e&&e.code?'مش قادر يحدد مكانك — شغّل الـ GPS.':'ماتحفظش، اتأكد من النت وجرّب تاني.'}
   finally{b.disabled=false}}
 function rTrips(){const td=ymd(new Date()),L=TR.filter(x=>ymd(new Date(x.t))===td).sort((a,b)=>b.t-a.t);$('trN').textContent=L.length;
-  $('trL').innerHTML=L.length?L.map(x=>`<li><span><b>${x.kind==='delivery'?'📦':'📍'} ${cEsc(x.client)}</b><small>${x.kind==='delivery'?'استلم: '+cEsc(x.signer)+' · ':''}${cEsc(x.note||'')}</small><small><a href="https://maps.google.com/?q=${x.lat},${x.lng}" target="_blank" rel="noopener">الخريطة</a> · ${(x.imgs||[]).length} صورة${x.sig?' · ✍ موقّع':''}</small></span><b>${hm(x.t)}</b></li>`).join(''):'<li class="mut">لسه مفيش.</li>'}
+  const fu=FU.filter(x=>ymd(new Date(x.t))===td).sort((a,b)=>b.t-a.t),car=fu.map(x=>`<li><span><b>${x.kind==='fuel'?'⛽ بنزين '+x.liters+' لتر — '+x.amount+' ج.م':'🚗 العداد'}</b><small>${x.km} كم</small></span><b>${hm(x.t)}</b></li>`).join('');
+  $('trL').innerHTML=L.length?L.map(x=>`<li><span><b>${x.kind==='delivery'?'📦':'📍'} ${cEsc(x.client)}</b><small>${x.kind==='delivery'?'استلم: '+cEsc(x.signer)+' · ':''}${cEsc(x.note||'')}</small><small><a href="https://maps.google.com/?q=${x.lat},${x.lng}" target="_blank" rel="noopener">الخريطة</a> · ${(x.imgs||[]).length} صورة${x.sig?' · ✍ موقّع':''}</small></span><b>${hm(x.t)}</b></li>`).join(''):'';if(car)$('trL').insertAdjacentHTML('beforeend',car);if(!L.length&&!car)$('trL').innerHTML='<li class="mut">لسه مفيش.</li>'}
+
+/* ---------- rep car: odometer + fuel ---------- */
+let FU=[],fuKind='fuel',fuPic='';
+function startFuel(){db.collection('hr_fuel',['email','==',me]).onSnapshot(q=>{FU=q.docs.map(d=>({id:d.id,...d.data()}));rTrips()},()=>{});
+  $('tkO').onclick=()=>openFuel('odo');$('tkF').onclick=()=>openFuel('fuel');$('ffX').onclick=()=>{$('ff').hidden=true};
+  $('ffF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{fuPic=(await shrink(f)).u;const b=$('ffPh');b.querySelectorAll('img').forEach(x=>x.remove());const i=document.createElement('img');i.src=fuPic;i.alt='';i.style.cssText='width:84px;height:84px;object-fit:cover;border-radius:10px';b.prepend(i)}catch{$('ffM').textContent='مقدرتش أفتح الصورة.'}};
+  $('ff').onsubmit=saveFuel}
+function openFuel(k){fuKind=k;fuPic='';$('ff').reset();$('ffPh').querySelectorAll('img').forEach(x=>x.remove());$('ffM').textContent='';$('tf').hidden=true;$('ff').hidden=false;
+  const td=ymd(new Date()),n=FU.filter(x=>x.kind==='odo'&&ymd(new Date(x.t))===td).length;
+  $('ffT').textContent=k==='fuel'?'⛽ تفويل بنزين':(n?'🚗 عداد آخر اليوم':'🚗 عداد أول اليوم');$('ffFuel').hidden=k!=='fuel';$('ffPL').textContent=k==='fuel'?'صورة الإيصال':'صورة العداد';$('ffK').focus()}
+async function saveFuel(ev){ev.preventDefault();const km=Math.round(+$('ffK').value),fuel=fuKind==='fuel',L=+$('ffL').value||0,A=+$('ffA').value||0;
+  if(!(km>0)){$('ffM').textContent='اكتب قراية العداد.';return}if(fuel&&!(L>0&&A>0)){$('ffM').textContent='اكتب اللترات والمبلغ.';return}if(!fuPic){$('ffM').textContent='صوّر '+(fuel?'الإيصال':'العداد')+' الأول.';return}
+  const last=FU.filter(x=>x.km).sort((a,b)=>b.t-a.t)[0];if(last&&km<last.km&&!confirm(`العداد أقل من آخر قراية (${last.km}). متأكد؟`))return;
+  const b=$('ffGo');b.disabled=true;$('ffM').textContent='بيحفظ…';
+  try{let g=null;try{g=await pos()}catch(e){}const t=Date.now(),img=nid();
+    await db.doc('hr_tripimg/'+img).save({email:me,site:staff.site||'',data:fuPic,t});
+    const rec={emp:staff.emp,email:me,name:staff.name||'',site:staff.site||'',kind:fuKind,km,liters:fuel?+L.toFixed(2):0,amount:fuel?+A.toFixed(2):0,img,lat:g?+g.coords.latitude.toFixed(6):0,lng:g?+g.coords.longitude.toFixed(6):0,t};
+    const id=nid();await db.doc('hr_fuel/'+id).save(rec);if(!FU.some(x=>x.id===id)){FU.push({id,...rec});rTrips()}
+    $('ff').hidden=true;say(fuel?`✓ اتسجّل ${L} لتر بـ ${A} ج.م — العداد ${km}`:`✓ اتسجّل العداد ${km} كم`,'ok')}
+  catch(e){$('ffM').textContent='ماتحفظش، اتأكد من النت وجرّب تاني.'}finally{b.disabled=false}}
 
 /* ---------- push notifications ---------- */
 const ub64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));

@@ -236,5 +236,21 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if owner();
     }
+    // عربية المندوب: البنزين وقراية العداد
+    match /hr_fuel/{id} {
+      allow read: if owner() || (vEmail() && resource.data.email == myEmail()) || (mgr() && resource.data.site == mySite());
+      allow create: if isStaff()
+        && request.resource.data.keys().hasOnly(['emp','email','name','site','kind','km','liters','amount','img','lat','lng','t'])
+        && request.resource.data.email == myEmail()
+        && request.resource.data.emp == get(/databases/$(db)/documents/hr_staff/$(myEmail())).data.emp
+        && request.resource.data.kind in ['fuel','odo']
+        && request.resource.data.km is int && request.resource.data.km > 0 && request.resource.data.km < 10000000
+        && request.resource.data.liters is number && request.resource.data.liters >= 0 && request.resource.data.liters <= 500
+        && request.resource.data.amount is number && request.resource.data.amount >= 0 && request.resource.data.amount <= 100000
+        && request.resource.data.t is int
+        && request.resource.data.t > request.time.toMillis() - 300000 && request.resource.data.t < request.time.toMillis() + 120000;
+      allow update: if false;
+      allow delete: if owner();
+    }
   }
 }

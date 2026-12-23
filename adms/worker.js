@@ -62,6 +62,8 @@ export default {
         // every hour ask the device for its user list (names + fingerprint codes)
         // أمر من صاحب التطبيق للجهاز (مسموح بس: مسح موظف بالكود)
         if (Date.now() - (globalThis.lc || 0) > 600000) { globalThis.lc = Date.now(); const c = await getDoc(env, "hr_device/cmd"); if (c && !c.sent && /^DATA DELETE USERINFO PIN=\d+$/.test(c.cmd || "")) { await patch(env, "hr_device/cmd", { sent: Date.now() }); return text("C:" + (c.n || 7) + ":" + c.cmd + "\n"); } }
+        // كل 3 ساعات: اطلب من الجهاز يبعت تاني كل بصمات امبارح والنهارده (لو حاجة ضاعت تترجع لوحدها)
+        if (Date.now() - (globalThis.lb || 0) > 3 * 3600000) { globalThis.lb = Date.now(); const c = cairo(Date.now()); return text("C:102:DATA QUERY ATTLOG StartTime=" + addDays(c.date, -1) + " 00:00:00\tEndTime=" + c.date + " 23:59:59\n"); }
         if (Date.now() - lastQ > 3600000) { lastQ = Date.now(); return text("C:101:DATA QUERY USERINFO\n"); }
         await status(env, { ok: true, err: "", model: sn, pc: "ADMS (من الجهاز مباشرة)" });
         return text("OK");

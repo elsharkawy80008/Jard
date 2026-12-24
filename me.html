@@ -478,7 +478,7 @@ function startMgr(m){M=m;
     if(s.exists)db.collection('hr_check',['email','==',me]).onSnapshot(q=>{myChecks={};q.docs.forEach(d=>myChecks[d.id]=d.data());rChk()},()=>{});
     startChat(u,(s.exists&&s.data().name)||(m.exists&&m.data().name)||u.displayName);
     if(!s.exists)return;
-    staff=s.data();if(staff.rep||/مندوب/.test(staff.job||'')){startTrips();startTrack()}$('eName').textContent=staff.name||u.displayName||me;$('eInfo').textContent=[staff.code&&'كود '+staff.code,staff.job].filter(Boolean).join(' · ');
+    staff=s.data();if(staff.rep||/مندوب/.test(staff.job||''))startTrips();if(staff.rep)startTrack();   // متابعة وقفات العربية: بس للي متعلّم عليه «مندوب العربية» في الشؤون$('eName').textContent=staff.name||u.displayName||me;$('eInfo').textContent=[staff.code&&'كود '+staff.code,staff.job].filter(Boolean).join(' · ');
     db.collection('hr_sites').onSnapshot(q=>{sites=q.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.lat&&x.lng&&(!staff.site||x.id===staff.site));$('goS').textContent=sites.length?'لازم تكون جوه '+sites.map(x=>x.name).join(' أو '):'المدير لسه ماحددش مكان الفرع'},()=>{});
     db.collection('hr_mpunch',['email','==',me]).onSnapshot(q=>{mine=q.docs.map(d=>d.data());renderToday()},()=>{});
     db.collection('hr_devp',['email','==',me]).onSnapshot(q=>{devT=[].concat(...q.docs.map(d=>d.data().t||[]));renderToday()},()=>{});

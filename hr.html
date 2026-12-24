@@ -594,7 +594,7 @@ function rRev(){if(!$('#rvRows'))return;if(!$('#rv-from').value){rvRange('month'
 document.addEventListener('click',e=>{const q=e.target.closest('[data-rv]');if(q)rvRange(q.dataset.rv);const im=e.target.closest('[data-fuimg]');if(im)getImg(im.dataset.fuimg).then(u=>{if(u){const w=window.open('');if(w)w.document.write('<img src="'+u+'" style="max-width:100%">')}else toast('الصورة مش موجودة',true)})});
 function rTrips(){const sel=$('#tr-emp');if(!sel)return;rRev();
   const reps=[...new Set(Object.values(S.trips).map(x=>x.emp))].map(id=>S.emps[id]).filter(Boolean);
-  for(const e of empList())if((e.rep||/مندوب/.test(e.job||''))&&!reps.includes(e))reps.push(e);
+  for(const e of empList())if(e.rep&&!reps.includes(e))reps.push(e);
   if(document.activeElement!==sel){const v=sel.value;sel.innerHTML=reps.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')||'<option value="">مفيش مندوبين</option>';sel.value=v||(reps[0]&&reps[0].id)||''}
   if(!$('#tr-day').value)$('#tr-day').value=today();
   const day=$('#tr-day').value,L=Object.entries(S.trips).map(([id,x])=>({id,...x})).filter(x=>x.emp===sel.value&&ymd(new Date(x.t))===day).sort((a,b)=>a.t-b.t);

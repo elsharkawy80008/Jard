@@ -18,7 +18,7 @@
     voice = v.find(x => x.name === want) || v.sort((a, b) => sc(b) - sc(a))[0] || null; } catch (e) {} };
   try { pickV(); speechSynthesis.addEventListener('voiceschanged', pickV); } catch (e) {}
   const speakOn = () => { try { return localStorage.aiVoice !== '0'; } catch (e) { return true; } };
-  function say(t) { try { const u = new SpeechSynthesisUtterance(spoken(t)); u.lang = voice ? voice.lang : 'ar-EG'; try { if (voice) u.voice = voice; } catch (e) {} u.rate = +(localStorage.voiceRate || 1.05); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
+  function say(t, done) { try { const u = new SpeechSynthesisUtterance(spoken(t)); if (done) u.onend = done; u.lang = voice ? voice.lang : 'ar-EG'; try { if (voice) u.voice = voice; } catch (e) {} u.rate = +(localStorage.voiceRate || 1.05); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
 
   const css = `#aiFab{position:fixed;inset-inline-start:16px;bottom:18px;z-index:70;width:58px;height:58px;border-radius:50%;border:0;background:#6B1D2A;color:#fff;font-size:28px;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:pointer}
   #aiBox{position:fixed;inset-inline-start:12px;bottom:84px;z-index:71;width:min(420px,calc(100vw - 24px));max-height:72vh;display:flex;flex-direction:column;background:#F5F1E6;border:1px solid #D9D6B9;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:15px/1.6 Cairo,Tahoma,sans-serif;color:#173537;direction:rtl}
@@ -29,8 +29,9 @@
   .aih{color:#4A5B5C;font-size:13px;text-align:center}.aich{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.aich button{border:1px solid #BF935B;background:#fff;color:#173537;border-radius:14px;padding:4px 10px;font:600 13px Cairo;cursor:pointer}
   #aiForm{display:flex;gap:6px;padding:10px;border-top:1px solid #E3DCC8}#aiIn{flex:1;min-width:0;border:1px solid #D5CCB4;border-radius:12px;padding:9px 12px;font:600 15px Cairo;background:#fff;color:#173537}
   #aiForm button{width:44px;height:44px;flex:none;border-radius:12px;border:1px solid #BF935B;background:#fff;font-size:20px;cursor:pointer}#aiForm button.go{background:#173537;color:#fff;border-color:#173537}#aiMic.on{background:#6B1D2A;color:#fff}
+  .aiok{display:flex;gap:8px;margin-top:8px}.aiok button{flex:1;border-radius:10px;padding:7px;font:700 14px Cairo;cursor:pointer;border:1px solid #173537}.aiok .y{background:#173537;color:#fff}.aiok .n{background:#fff;color:#6B1D2A;border-color:#6B1D2A}
   @media print{#aiFab,#aiBox{display:none!important}}`;
-  const HINTS = ['مين اتأخر النهارده؟', 'مين غايب النهارده؟', 'عندنا كام بطانية العلياء؟', 'السلف الباقية كام؟', 'المندوبين عملوا إيه النهارده؟', 'كاش الشهر ده كام؟'];
+  const HINTS = ['مين اتأخر النهارده؟', 'مين غايب النهارده؟', 'رصيد المحافظ كام؟', 'سجّل وارد 500 على محفظة …', 'ضيف محفظة 010… باسم …', 'كاش الشهر ده كام؟'];
   let hist = [], busy = false, listening = false;
 
   function mount() {
@@ -60,9 +61,50 @@
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.text) throw new Error(j.error || (r.status === 404 ? 'المساعد لسه متركّبش على السيرفر.' : 'السيرفر مردّش.'));
       w.textContent = j.text; hist.push({ role: 'user', text: q }, { role: 'assistant', text: j.text }); hist = hist.slice(-8);
+      if (j.action) { confirmBox(w, j.action, byVoice, j.text); return; }
       if (speakOn()) say(j.text);
     } catch (e) { w.className = 'aia err'; w.textContent = /Failed to fetch|NetworkError/.test(String(e.message)) ? 'مش قادر أوصل للسيرفر. اتأكد من النت، أو إن المساعد اتركّب على Cloudflare.' : String(e.message || e); }
     finally { busy = false; $('#aiLog').scrollTop = 1e9; }
+  }
+  /* ---- actions on Vodafone Cash: nothing is written until the owner presses تأكيد (or says أيوه) ---- */
+  const ymd = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  async function runAction(a) {
+    const db = await claude.use('db'), ref = db.doc('vc_settings/main'), snap = await ref.get();
+    const st = snap.exists ? { ...snap.data() } : {}, W = Array.isArray(st.wallets) ? [...st.wallets] : [], op = { ...(st.opening || {}) };
+    const k = x => String(x).slice(0, 11), cur = W.find(x => k(x) === k(a.wallet));
+    const dropOp = w => { for (const key in op) if (k(key) === k(w)) delete op[key]; };
+    if (a.action === 'add_wallet') { if (cur) throw new Error('المحفظة دي موجودة أصلًا.'); const nw = a.wallet + ' - ' + a.name; W.push(nw); if (a.amount != null) op[nw] = a.amount; await ref.set({ ...st, wallets: W, opening: op }); return '✓ اتضافت المحفظة.'; }
+    if (!cur) throw new Error('المحفظة دي مش موجودة.');
+    if (a.action === 'rename_wallet') { const nw = k(cur) + ' - ' + a.name; let v = null; for (const key in op) if (k(key) === k(cur)) v = op[key]; dropOp(cur); if (v != null) op[nw] = v; W[W.indexOf(cur)] = nw; await ref.set({ ...st, wallets: W, opening: op }); return '✓ اتغيّر اسم المحفظة.'; }
+    if (a.action === 'set_opening') { dropOp(cur); op[cur] = a.amount; await ref.set({ ...st, opening: op }); return '✓ اتغيّر رصيد البداية.'; }
+    if (a.action === 'remove_wallet') { W.splice(W.indexOf(cur), 1); dropOp(cur); await ref.set({ ...st, wallets: W, opening: op }); return '✓ اتشالت المحفظة من القايمة.'; }
+    if (a.action === 'add_txn') {
+      const date = ymd(), dref = db.doc('vc_days/' + date), ds = await dref.get(), items = ds.exists ? [...(ds.data().items || [])] : [];
+      items.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), date, type: a.type, wallet: cur, amount: a.amount, fee: a.fee || 0, other: a.other || null, name: a.person || null, note: a.note || null });
+      await dref.set({ date, items }); return '✓ اتسجلت العملية.';
+    }
+    throw new Error('العملية دي مش معروفة.');
+  }
+  function confirmBox(w, a, byVoice, text) {
+    const bar = document.createElement('div'); bar.className = 'aiok';
+    bar.innerHTML = '<button type="button" class="y">✅ تأكيد</button><button type="button" class="n">✖️ إلغاء</button>'; w.append(bar);
+    let done = false;
+    const finish = async ok => {
+      if (done) return; done = true; bar.remove(); try { rec && rec.abort(); } catch (e) {}
+      if (!ok) { const m = add('aia', 'تمام، لغيتها.'); if (speakOn()) say(m.textContent); return; }
+      const m = add('aia', '⏳ بسجّل…');
+      try { m.textContent = await runAction(a); } catch (e) { m.className = 'aia err'; m.textContent = e && e.code === 'permission-denied' ? 'مش مسموح: لازم تكون داخل بحساب المدير العام.' : String(e.message || 'متسجلش، جرّب تاني.'); }
+      if (speakOn()) say(m.textContent);
+    };
+    bar.querySelector('.y').onclick = () => finish(true); bar.querySelector('.n').onclick = () => finish(false);
+    if (speakOn()) say(text, () => { if (byVoice && !done) listenYesNo(finish); }); else if (byVoice) listenYesNo(finish);
+  }
+  function listenYesNo(cb) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
+    rec = new SR(); rec.lang = 'ar-EG'; rec.interimResults = false; rec.continuous = false;
+    rec.onresult = e => { const t = e.results[0][0].transcript; if (/(لا|لأ|إلغ|الغ|بلاش|مش عايز)/.test(t)) cb(false); else if (/(أيوه|ايوه|ايوا|أيوة|تمام|اه|آه|أكد|اكد|نعم|ماشي|اوك|أوك|يلا)/.test(t)) cb(true); };
+    rec.onend = () => { listening = false; $('#aiMic').classList.remove('on'); };
+    try { rec.start(); listening = true; $('#aiMic').classList.add('on'); } catch (e) {}
   }
   /* its own recogniser, so it never takes over the inventory app's mic */
   let rec = null;

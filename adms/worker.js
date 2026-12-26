@@ -695,6 +695,45 @@ async function askCF(env, q) {
   const r = await env.AI.run(env.AI_MODEL || "@cf/meta/llama-3.3-70b-instruct-fp8-fast", { max_tokens: 500, messages: [{ role: "system", content: SYS() + "\nالبيانات:\n" + ctx }, { role: "user", content: q }] });
   return String(r.response || "").trim();
 }
+/* ---- assistant actions on Vodafone Cash: the AI only reads the request; the owner's page does the write after he confirms ---- */
+const ACT_RE = /(ضيف|اضيف|أضيف|اضف|أضف|زود|زوّد|سجل|سجّل|اعمل|غير|غيّر|عدل|عدّل|امسح|احذف|شيل|خلي|خلّي)/;
+const VC_RE = /(محفظ|كاش|فودافون|وارد|صادر|تحويل|حو[ّ]?ل|استلم|رصيد)/;
+const en = x => String(x ?? "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
+const num = x => { const n = +en(x).replace(/[^\d.]/g, ""); return isFinite(n) && en(x).replace(/[^\d.]/g, "") !== "" ? n : null; };
+async function vcAction(env, q) {
+  const st = (await getDoc(env, "vc_settings/main")) || {}, W = Array.isArray(st.wallets) ? st.wallets : [];
+  const sys = `حوّل طلب المدير لعملية واحدة على محافظ فودافون كاش. رد بـ JSON بس من غير أي كلام تاني، بالشكل ده:
+{"action":"add_wallet|rename_wallet|set_opening|remove_wallet|add_txn|none","wallet":"رقم المحفظة 11 رقم","name":"اسم المحفظة","amount":0,"type":"وارد|صادر","fee":0,"other":"رقم الطرف التاني","person":"اسم الطرف التاني","note":"ملاحظة"}
+- add_wallet: محفظة جديدة (wallet + name، و amount = رصيد البداية لو اتقال).
+- rename_wallet: تغيير اسم محفظة موجودة. set_opening: تغيير رصيد البداية (amount). remove_wallet: شيل محفظة.
+- add_txn: تسجيل عملية النهارده: type وارد لو فلوس دخلت المحفظة، صادر لو طلعت/اتحولت منها. amount المبلغ، fee الرسوم.
+- لو قال اسم المحفظة بدل رقمها، حط رقمها من القايمة. لو الطلب مش عملية على المحافظ، action = none.
+المحافظ الموجودة:
+${W.join("\n") || "(مفيش)"}`;
+  const r = await env.AI.run(env.AI_MODEL || "@cf/meta/llama-3.3-70b-instruct-fp8-fast", { messages: [{ role: "system", content: sys }, { role: "user", content: q }], max_tokens: 300, temperature: 0 });
+  let j; try { j = JSON.parse(String(r.response || "").match(/\{[\s\S]*\}/)[0]); } catch (e) { return null; }
+  const act = String(j.action || "none"); if (!/^(add_wallet|rename_wallet|set_opening|remove_wallet|add_txn)$/.test(act)) return null;
+  const k11 = x => en(x).replace(/\D/g, "").slice(0, 11), find = w => W.find(x => x.slice(0, 11) === k11(w)) || (j.name ? W.find(x => x.includes(String(j.name).trim())) : null);
+  const money = n => Math.round(n).toLocaleString("en-US") + " ج";
+  const a = { action: act };
+  if (act === "add_wallet") {
+    a.wallet = k11(j.wallet); a.name = String(j.name || "").trim().slice(0, 40); a.amount = num(j.amount);
+    if (!/^01\d{9}$/.test(a.wallet)) return { text: "رقم المحفظة لازم يبقى 11 رقم ويبدأ بـ 01. قولّي الرقم تاني." };
+    if (!a.name) return { text: "المحفظة دي اسمها إيه؟ قولّي: ضيف محفظة 010… باسم …" };
+    if (W.some(x => x.slice(0, 11) === a.wallet)) return { text: `المحفظة ${a.wallet} موجودة أصلًا.` };
+    return { a, text: `هضيف محفظة ${a.wallet} باسم «${a.name}»${a.amount != null ? ` ورصيد بدايتها ${money(a.amount)}` : ""}. أأكد؟` };
+  }
+  const w = find(j.wallet); if (!w) return { text: "مش لاقي المحفظة دي. قولّي رقمها أو اسمها زي ما هو في الصفحة." };
+  a.wallet = w;
+  if (act === "rename_wallet") { a.name = String(j.name || "").trim().slice(0, 40); if (!a.name || w.includes(a.name)) return { text: "قولّي الاسم الجديد للمحفظة." }; return { a, text: `هغيّر اسم المحفظة ${w.slice(0, 11)} لـ «${a.name}». أأكد؟` }; }
+  if (act === "set_opening") { a.amount = num(j.amount); if (a.amount == null) return { text: "رصيد البداية كام؟" }; return { a, text: `هخلي رصيد بداية «${w}» ${money(a.amount)}. أأكد؟` }; }
+  if (act === "remove_wallet") return { a, text: `هشيل محفظة «${w}» من القايمة (عملياتها القديمة هتفضل). أأكد؟` };
+  a.type = /صادر/.test(j.type) ? "صادر" : "وارد"; a.amount = num(j.amount); a.fee = num(j.fee) || 0;
+  a.other = /^01\d{9}$/.test(k11(j.other)) ? k11(j.other) : null; a.person = String(j.person || "").trim().slice(0, 40) || null; a.note = String(j.note || "").trim().slice(0, 80) || null;
+  if (!a.amount || a.amount <= 0) return { text: "المبلغ كام؟" };
+  return { a, text: `هسجّل ${a.type} ${money(a.amount)}${a.fee ? ` ورسوم ${money(a.fee)}` : ""} على «${w}»${a.person ? ` من/لـ ${a.person}` : ""}${a.other ? ` (${a.other})` : ""} النهارده. أأكد؟` };
+}
+
 async function handleAsk(req, env) {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
@@ -704,6 +743,7 @@ async function handleAsk(req, env) {
     const { q, history } = await req.json();
     if (!q || String(q).length > 500) return jres({ error: "السؤال فاضي أو طويل قوي." }, 400);
     let text;
+    if (env.AI && ACT_RE.test(q) && VC_RE.test(q)) { const x = await vcAction(env, String(q)); if (x) return jres({ text: x.text, action: x.a || null }); }
     if (env.ANTHROPIC_KEY) text = await askClaude(env, String(q), history);
     else if (env.AI) text = await askCF(env, String(q));
     else return jres({ error: "المساعد لسه متوصلش بمخ: محتاج ANTHROPIC_KEY أو Cloudflare AI." }, 503);
